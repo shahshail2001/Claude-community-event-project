@@ -1,6 +1,7 @@
 import { CONFIG, isOutOfBounds, isFullyPastBonus, sideOfX } from '../config.js';
 import Raider from '../entities/Raider.js';
 import { OUTCOME, isBonusAvailable } from './Rules.js';
+import StruggleSystem from './StruggleSystem.js';
 
 export const RAID = {
   READY: 'READY',       // players set, whistle about to blow
@@ -25,6 +26,7 @@ export default class RaidManager {
     this.scene = scene;
     this.state = null;
     this.raider = null;
+    this.struggle = new StruggleSystem();
   }
 
   // opts: { raidingTeam, defendingTeam, raiderPlayer, isDoOrDie, onResolve }
@@ -40,6 +42,9 @@ export default class RaidManager {
     this.holders = [];     // filled by the struggle (Step 7)
     this.bonus = false;
     this.isDoOrDie = Boolean(opts.isDoOrDie);
+    this.escaping = false;
+    this.holdTaps = 0;     // human holder's mash, added by the scene each frame
+    this.struggle.end();
     this.state = RAID.READY;
   }
 
@@ -70,6 +75,8 @@ export default class RaidManager {
       if (this.readyMs <= 0) this.state = RAID.APPROACH;
       return;
     }
+
+    if (this.state === RAID.STRUGGLE) return this.updateStruggle(dtS, intent);
 
     this.clockS = Math.max(0, this.clockS - dtS);
     this.raider.update(dtS, intent);
@@ -118,7 +125,9 @@ export default class RaidManager {
   // §7: a defender is out (+1 raiders) for stepping outside the boundary or crossing the midline.
   checkDefenderFouls() {
     const homeSide = this.opts.defendingTeam.side;
+    const held = new Set(this.struggle.active ? this.struggle.holders.map((h) => h.player) : []);
     for (const d of this.activeDefenders()) {
+      if (held.has(d)) continue;
       if (isOutOfBounds(d.x, d.y) || sideOfX(d.x) !== homeSide) {
         this.fouls.push(d.id);
         d.stop();
@@ -127,15 +136,56 @@ export default class RaidManager {
     }
   }
 
-  // A defender got hold of the raider in the defenders' half.
-  // Step 6: instant tackle. (Step 7 replaces this with the struggle.)
-  grab(defender) {
-    if (this.state !== RAID.IN_RAID) return;
-    this.finish({
-      outcome: OUTCOME.TACKLED,
-      reason: `Tackled by ${defender.player.name}`,
-      defendersAtTackle: this.activeDefenders().length,
-    });
+  // A defender got hold of the raider in the defenders' half → struggle (§9).
+  grab(defender, { perfect = false } = {}) {
+    if (this.state !== RAID.IN_RAID) return false;
+    this.state = RAID.STRUGGLE;
+    this.raider.frozen = true;
+    this.raider.lungeLeftMs = 0;
+    this.struggle.start(this.raider, defender, { perfect });
+    this.opts.onStruggleStart?.(defender, perfect);
+    return true;
+  }
+
+  // Another defender reached the raider during the struggle.
+  joinStruggle(defender) {
+    if (this.state === RAID.STRUGGLE && !this.escaping) this.struggle.addHolder(defender);
+  }
+
+  updateStruggle(dtS, intent) {
+    if (this.escaping) return; // slow-motion: waiting for the scene to call escapeDone()
+    this.clockS = Math.max(0, this.clockS - dtS);
+    this.checkDefenderFouls();
+    this.raider.update(dtS, { chant: intent.chant, mx: 0, my: 0 });
+    this.noChantMs = this.raider.chanting ? 0 : this.noChantMs + dtS * 1000;
+
+    const towardMid = this.raider.ownSide === 'left' ? 'left' : 'right';
+    const pull = intent.taps?.[towardMid] ?? 0;
+    const hold = this.holdTaps;
+    this.holdTaps = 0;
+    const res = this.struggle.update(dtS, pull, hold);
+
+    const holders = this.struggle.holders;
+    const tackle = (reason) => {
+      this.struggle.end();
+      this.holders = holders.map((h) => h.id);
+      this.finish({ outcome: OUTCOME.TACKLED, reason, defendersAtTackle: this.activeDefenders().length });
+    };
+    if (this.noChantMs > CONFIG.CHANT_GRACE_MS) return tackle('Stopped chanting in the hold');
+    if (res === 'tackled') return tackle(`Tackled by ${holders.map((h) => h.player.name).join(' + ')}`);
+    if (this.clockS === 0) return tackle('Held until time ran out');
+    if (res === 'escaped') {
+      this.escaping = true;
+      this.holders = holders.map((h) => h.id);
+      this.opts.onEscape?.(() => this.escapeDone());
+    }
+  }
+
+  escapeDone() {
+    this.struggle.end();
+    this.raider.frozen = false;
+    const n = this.holders.length;
+    this.finish({ outcome: OUTCOME.ESCAPED, reason: `Dragged ${n} defender${n > 1 ? 's' : ''} to the midline` });
   }
 
   raiderOut(reason) {

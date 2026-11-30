@@ -1,5 +1,6 @@
 import { CONFIG, isPastBaulk } from '../config.js';
 import { DSTATE } from '../entities/Defender.js';
+import { RAID } from './RaidManager.js';
 
 // Drives the AI defenders of one team during a raid (§10):
 // HOLD → STALK → ATTACK / CHAIN / RETREAT → HOLDING → OUT.
@@ -19,6 +20,7 @@ export default class DefenderAI {
       d.stunMs = Math.max(0, d.stunMs - ms);
       if (d.stunMs > 0) { d.player.stop(); continue; }
       d.timerMs = Math.max(0, d.timerMs - ms);
+      if (raid.state === RAID.STRUGGLE) { this.helpHold(d, raid); continue; }
       this.think(d, defenders, raid, ms);
       this.act(d, raid);
     }
@@ -125,6 +127,20 @@ export default class DefenderAI {
       default:
         d.player.stop();
     }
+  }
+
+  // During a struggle, free defenders nearby rush in and join the hold; the rest hold position.
+  helpHold(d, raid) {
+    const r = raid.raider;
+    const gap = d.player.gapTo(r.player);
+    if (raid.escaping || gap > CONFIG.STRUGGLE_JOIN_RANGE) {
+      const t = d.clampSafe(d.home.x, d.home.y);
+      d.moveToward(t.x, t.y);
+      return;
+    }
+    if (gap <= CONFIG.GRAB_RANGE) { raid.joinStruggle(d); return; }
+    const t = d.clampSafe(r.x, r.y);
+    d.moveToward(t.x, t.y, CONFIG.ATTACK_SPEED_MULT);
   }
 
   tryGrab(d, raid) {

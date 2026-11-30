@@ -32,6 +32,7 @@ export default class HUDScene extends Phaser.Scene {
     const cx = CONFIG.GAME_W / 2;
     this.scoreText = this.add.text(cx, CONFIG.SCORE_Y, '', bold(CONFIG.SCORE_SIZE)).setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD);
     this.dots = this.add.graphics().setDepth(CONFIG.DEPTH_HUD);
+    this.tug = this.add.graphics().setDepth(CONFIG.DEPTH_HUD);
     this.tagsText = this.add.text(cx, CONFIG.TAGS_Y, '', bold(CONFIG.TAGS_SIZE)).setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD);
     this.banner = this.add.text(cx, CONFIG.BANNER_Y, '', bold(CONFIG.BANNER_SIZE))
       .setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD).setStroke('#000000', 5);
@@ -46,7 +47,36 @@ export default class HUDScene extends Phaser.Scene {
     this.drawRaidClock();
     this.drawScore();
     this.drawRaidInfo();
+    this.drawStruggle();
     this.drawDebug();
+  }
+
+  // Struggle: raider's arm stretching toward the midline + tug meter between raider and midline (§9, §13).
+  drawStruggle() {
+    const g = this.tug;
+    g.clear();
+    const st = this.match.raid?.struggle;
+    if (!st?.active) return;
+    const r = st.raider;
+    const midX = this.match.court.midX;
+    const reach = (midX - r.x) * (st.meter / 100);
+    g.lineStyle(CONFIG.ARM_WIDTH, CONFIG.ARM_COLOR, 1);
+    g.lineBetween(r.x, r.y, r.x + reach, r.y);
+
+    const { TUG_W: w, TUG_H: h, TUG_COLORS: c } = CONFIG;
+    const x = (r.x + midX) / 2 - w / 2;
+    const y = r.y - CONFIG.TUG_DY;
+    g.fillStyle(c.back, 0.7);
+    g.fillRect(x - 2, y - 2, w + 4, h + 4);
+    g.fillStyle(c.hold, 1);
+    g.fillRect(x, y, w, h);
+    // Green grows from the midline side as the raider wins.
+    const towardMidRight = midX > r.x;
+    const fill = w * (st.meter / 100);
+    g.fillStyle(c.raid, 1);
+    g.fillRect(towardMidRight ? x + w - fill : x, y, fill, h);
+    g.fillStyle(c.mark, 1);
+    g.fillRect(x + w / 2 - 1, y - 3, 2, h + 6);
   }
 
   // "SAB 18 – 15 NAR", left team first, + 7 players-on-court dots under each name (§13).

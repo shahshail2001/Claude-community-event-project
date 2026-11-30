@@ -20,6 +20,7 @@ export default class MatchScene extends Phaser.Scene {
     // keyed by team id: { team, players, side, score, outQueue: [player ids], emptyStreak }
     this.teams = {};
     this.raidNo = 0;
+    this.timeScale = 1; // < 1 during slow motion
     this.defenders = []; // Defender[] for the current raid
     this.difficulty = CONFIG.DIFFICULTY[CONFIG.DEV_DIFFICULTY];
   }
@@ -48,9 +49,9 @@ export default class MatchScene extends Phaser.Scene {
   }
 
   update(time, delta) {
-    const dtS = Math.min(delta, CONFIG.MAX_DT_MS) / 1000;
+    const dtS = (Math.min(delta, CONFIG.MAX_DT_MS) / 1000) * this.timeScale;
     this.raid.update(dtS, this.input1.read());
-    const inPlay = this.raid.state === RAID.APPROACH || this.raid.state === RAID.IN_RAID;
+    const inPlay = this.raid.isActive();
     const live = this.defenders.filter((d) => d.state !== DSTATE.OUT);
     this.defenderAI.update(dtS, live, this.raid, inPlay);
     if (this.raid.state === RAID.RESOLVE) for (const d of this.defenders) d.player.stop();
@@ -132,7 +133,23 @@ export default class MatchScene extends Phaser.Scene {
       raidingTeam: raiding, defendingTeam: defending, raiderPlayer: player,
       isDoOrDie: isDoOrDie(raiding.emptyStreak),
       onTag: fade, onFoul: foul,
+      onEscape: (done) => this.midlineSlowMo(done),
       onResolve: (result) => this.onRaidResolved(result),
+    });
+  }
+
+  // §9: 0.5 s slow motion + "MIDLINE!" when the raider drags the holders to the midline.
+  midlineSlowMo(done) {
+    this.timeScale = CONFIG.SLOWMO_SCALE;
+    this.physics.world.timeScale = 1 / CONFIG.SLOWMO_SCALE; // Arcade: >1 = slower
+    const text = this.add.text(CONFIG.GAME_W / 2, CONFIG.GAME_H / 2, 'MIDLINE!', {
+      fontFamily: 'Arial', fontStyle: 'bold', fontSize: CONFIG.MIDLINE_TEXT_SIZE, color: CONFIG.MIDLINE_TEXT_COLOR,
+    }).setOrigin(0.5).setStroke('#000000', 8).setDepth(CONFIG.DEPTH.DEBUG);
+    this.time.delayedCall(CONFIG.SLOWMO_MS, () => {
+      this.timeScale = 1;
+      this.physics.world.timeScale = 1;
+      text.destroy();
+      done();
     });
   }
 

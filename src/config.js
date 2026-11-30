@@ -159,6 +159,21 @@ export const CONFIG = {
   AGGRESSION_BASE: 0.5,       // aggression = (base + tackleSkill/20) × difficulty
   REACTION_AGILITY: 0.03,     // each agility point above 5 shaves 3 % off the reaction delay
   ARRIVE_PX: 2, ARRIVE_EASE: 8,   // AI movers stop within 2 px and slow down over the last few px
+
+  // ── Struggle (Step 7, §9) ──
+  STRUGGLE_START_NEAR: 80,    // tug meter start when grabbed right at the midline …
+  STRUGGLE_START_FAR: 20,     // … and when grabbed at the end line (linear between)
+  HOLD_PER_TAP: 4,            // a human holder's mash (key away from the midline) per tap
+  HOLDER_GROUP_BONUS: 0.25,   // §9: × (1 + 0.25 × (holders − 1))
+  PERFECT_STRENGTH_MULT: 1.5, // a PERFECT grab holds this much harder
+  PERFECT_METER_BONUS: 15,    // … and starts the meter this much lower
+  SLOWMO_MS: 500,             // real time of the midline slow motion
+  SLOWMO_SCALE: 0.25,         // game speed during slow motion
+  STRUGGLE_JOIN_RANGE: 160,   // px gap: free AI defenders this close rush in to join the hold
+  ARM_COLOR: 0xffe0b0, ARM_WIDTH: 5,
+  TUG_W: 120, TUG_H: 12, TUG_DY: 46,     // tug meter bar, drawn above the struggle
+  TUG_COLORS: { back: 0x000000, raid: 0x7CFC8A, hold: 0xff6b5b, mark: 0xffffff },
+  MIDLINE_TEXT_SIZE: '64px', MIDLINE_TEXT_COLOR: '#FFE066',
   POPUP_COLORS: { good: '#7CFC8A', bad: '#FF6B5B', neutral: '#FFE066' },
 
   // Formation slots (CLAUDE.md §10). Each slot, in metres, from the DEFENDERS' point of view:
