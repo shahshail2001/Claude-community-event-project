@@ -4,6 +4,7 @@ import { getTeam } from '../data/teams.js';
 import Player from '../entities/Player.js';
 import InputManager from '../systems/InputManager.js';
 import RaidManager, { RAID } from '../systems/RaidManager.js';
+import { applyRaid, isDoOrDie, OUTCOME } from '../systems/Rules.js';
 
 // The court + gameplay orchestration.
 export default class MatchScene extends Phaser.Scene {
@@ -14,7 +15,8 @@ export default class MatchScene extends Phaser.Scene {
   init() {
     this.debugOn = CONFIG.DEBUG_START_ON;
     this.debugLabels = [];
-    this.teams = {};    // keyed by team id: { team, players, side }
+    // keyed by team id: { team, players, side, score, outQueue: [player ids], emptyStreak }
+    this.teams = {};
     this.raidNo = 0;
   }
 
@@ -58,6 +60,18 @@ export default class MatchScene extends Phaser.Scene {
     return Object.values(this.teams).find((t) => t.side === side);
   }
 
+  player(id) {
+    for (const t of Object.values(this.teams)) {
+      const p = t.players.find((pl) => pl.id === id);
+      if (p) return p;
+    }
+    return null;
+  }
+
+  onCourt(teamState) {
+    return teamState.players.filter((p) => !p.isOut);
+  }
+
   // ── Setup ──────────────────────────────────────────────
 
   // TEMPORARY team/side choice from config until Step 9 (Team Select / Toss).
@@ -65,7 +79,7 @@ export default class MatchScene extends Phaser.Scene {
     for (const side of ['left', 'right']) {
       const team = getTeam(side === 'left' ? CONFIG.DEV_TEAM_LEFT : CONFIG.DEV_TEAM_RIGHT);
       const players = team.players.map((entry) => new Player(this, entry, team));
-      this.teams[team.id] = { team, players, side };
+      this.teams[team.id] = { team, players, side, score: 0, outQueue: [], emptyStreak: 0 };
     }
     this.placeTeams();
   }
@@ -78,18 +92,28 @@ export default class MatchScene extends Phaser.Scene {
     }
   }
 
-  // TEMPORARY: the human raids every time with the same player until the match flow (Step 9).
+  // TEMPORARY: the human's team raids every time until the match flow (Step 9).
   startDevRaid() {
     this.raidNo += 1;
     const raidingSide = CONFIG.DEV_DEFENDING_SIDE === 'left' ? 'right' : 'left';
     const raiding = this.teamOnSide(raidingSide);
     const defending = this.teamOnSide(CONFIG.DEV_DEFENDING_SIDE);
-    const player = raiding.players[CONFIG.DEV_RAIDER_INDEX];
+    const available = this.onCourt(raiding);
+    const player = available[CONFIG.DEV_RAIDER_INDEX % available.length];
+    this.beginRaid(raiding, defending, player);
+  }
+
+  beginRaid(raiding, defending, player) {
+    for (const t of Object.values(this.teams)) for (const p of t.players) p.setAlpha(1);
     this.placeTeams();
+    this.layoutOutBoxes(false);
     this.placeRaider(player, raiding.side);
     this.input1.clear();
+    const fade = (d) => d.setAlpha(CONFIG.TAGGED_ALPHA);
     this.raid.start({
       raidingTeam: raiding, defendingTeam: defending, raiderPlayer: player,
+      isDoOrDie: isDoOrDie(raiding.emptyStreak),
+      onTag: fade, onFoul: fade,
       onResolve: (result) => this.onRaidResolved(result),
     });
   }
@@ -100,11 +124,103 @@ export default class MatchScene extends Phaser.Scene {
       this.court.top + this.court.height / 2);
   }
 
+  // Rules.js works on plain data; this is the bridge.
+  rulesState() {
+    const out = {};
+    for (const [id, t] of Object.entries(this.teams)) {
+      out[id] = {
+        score: t.score,
+        emptyStreak: t.emptyStreak,
+        roster: t.players.map((p) => p.id),
+        onCourt: t.players.filter((p) => !p.isOut).map((p) => p.id),
+        outQueue: [...t.outQueue],
+      };
+    }
+    return out;
+  }
+
+  writeRulesState(state) {
+    for (const [id, s] of Object.entries(state)) {
+      const t = this.teams[id];
+      t.score = s.score;
+      t.emptyStreak = s.emptyStreak;
+      t.outQueue = [...s.outQueue];
+      for (const p of t.players) p.isOut = !s.onCourt.includes(p.id);
+    }
+  }
+
   onRaidResolved(result) {
-    const popup = result.outcome === 'safe'
-      ? { title: 'EMPTY RAID', subtitle: result.reason, tone: 'neutral' }
-      : { title: 'RAIDER OUT!', subtitle: result.reason, tone: 'bad' };
+    const wasOut = new Set(Object.values(this.teams).flatMap((t) => t.outQueue));
+    const res = applyRaid(this.rulesState(), result.raidingTeamId, result.defendingTeamId, result.raiderId, result);
+    this.writeRulesState(res.teams);
+    this.lastRaid = { result, res };
+    this.layoutOutBoxes(true);
+    this.walkBackRevived(wasOut);
+    const popup = this.describeRaid(result, res);
     this.scene.launch('RaidResultScene', { ...popup, onClose: () => this.startDevRaid() });
+  }
+
+  // Popup text (§12.7). Tone is from the raiding team's point of view for now.
+  describeRaid(result, res) {
+    const s = res.score;
+    const raidPts = res.points[result.raidingTeamId];
+    const defPts = res.points[result.defendingTeamId];
+    const tone = raidPts > defPts ? 'good' : defPts > raidPts ? 'bad' : 'neutral';
+    const parts = [];
+    if (s.touchPoints) parts.push(`${s.touchPoints} touch point${s.touchPoints > 1 ? 's' : ''}`);
+    if (s.foulPoints) parts.push(`${s.foulPoints} defender${s.foulPoints > 1 ? 's' : ''} stepped out`);
+    if (s.bonusPoints) parts.push('bonus');
+
+    let title;
+    let sub;
+    if (s.doOrDieFailed) { title = 'DO OR DIE FAILED'; sub = 'No point scored — raider out'; }
+    else if (result.outcome === OUTCOME.TACKLED) {
+      title = s.superTackle ? `SUPER TACKLE! +${s.tacklePoints}` : `TACKLED! +${s.tacklePoints}`;
+      sub = parts.length ? `Raiders still get: ${parts.join(', ')}` : 'Raider stopped';
+    } else if (result.outcome === OUTCOME.RAIDER_OUT) { title = 'RAIDER OUT!'; sub = result.reason; }
+    else if (s.raidTotal > 0) {
+      title = `${result.outcome === OUTCOME.ESCAPED ? 'MIDLINE ESCAPE' : 'SUCCESSFUL RAID'} +${s.raidTotal}`;
+      sub = parts.join(' · ');
+    } else { title = 'EMPTY RAID'; sub = result.reason; }
+
+    if (res.allOut.length) {
+      const who = res.allOut.map((id) => this.teams[id].team.name).join(' & ');
+      sub = `${title} · ${who} all out (+${CONFIG.ALL_OUT_POINTS})`;
+      title = 'ALL OUT!';
+    }
+    return { title, subtitle: sub, tone };
+  }
+
+  // Out players sit in their side's out box in out order (= revival order, §5).
+  seatPosition(side, index) {
+    const box = this.court.outBox[side];
+    const m = CONFIG.PX_PER_M;
+    return { x: box.x + box.w / 2, y: box.y + (CONFIG.OUTBOX_PAD_M + (index + 0.5) * CONFIG.OUTBOX_SEAT_M) * m };
+  }
+
+  // Revived players (and an all-out team) walk from the out box back into their half.
+  walkBackRevived(wasOut) {
+    const m = CONFIG.PX_PER_M;
+    for (const t of Object.values(this.teams)) {
+      const dir = t.side === 'left' ? -1 : 1;
+      for (const p of t.players) {
+        if (!p.isOut && wasOut.has(p.id)) {
+          p.walkTo(this.court.midX + dir * CONFIG.REVIVE_RETURN_D * m, p.y, CONFIG.OUT_WALK_MS);
+        }
+      }
+    }
+  }
+
+  layoutOutBoxes(animate) {
+    for (const t of Object.values(this.teams)) {
+      t.outQueue.forEach((id, i) => {
+        const p = this.player(id);
+        const { x, y } = this.seatPosition(t.side, i);
+        p.setAlpha(1);
+        if (animate) p.walkTo(x, y, CONFIG.OUT_WALK_MS);
+        else p.setPosition(x, y);
+      });
+    }
   }
 
   // Works for any number of players (1–7). Uses the slots in SLOT_PRIORITY order, so a short-handed

@@ -19,7 +19,7 @@ export const CONFIG = {
   DEFENDER_SPEED: 190,
   LUNGE_SPEED: 480, LUNGE_MS: 180, LUNGE_COOLDOWN_MS: 1200, LUNGE_BREATH_COST: 0.06,
 
-  // Ranges
+  // Ranges — all measured as the gap between two bodies' edges (px). Order: tag < grab < safe gap.
   GRAB_RANGE: 34, PERFECT_WINDOW_MS: 250,
   TAG_RANGE: 30,
   SAFE_GAP: 70,
@@ -104,6 +104,26 @@ export const CONFIG = {
   POPUP_TITLE_DY: -22, POPUP_SUB_DY: 30, POPUP_TEXT_PAD: 40,
   RAID_CLOCK_SIZE: '30px', RAID_CLOCK_Y: 690, RAID_CLOCK_DX: 200,   // shown below the raider's half
   RAID_CLOCK_WARN_S: 5, RAID_CLOCK_COLOR: '#ffffff', RAID_CLOCK_WARN_COLOR: '#ff6b5b',
+
+  // ── Scoring rules (Step 5, §7) ──
+  BONUS_MIN_DEFENDERS: 6,     // bonus line only counts with 6 or 7 defenders on court
+  SUPER_TACKLE_MAX_DEFENDERS: 3,
+  TACKLE_POINTS: 1, SUPER_TACKLE_POINTS: 2,
+  RAIDER_ERROR_POINTS: 1,     // defenders' point when the raider gets themself out
+  ALL_OUT_POINTS: 2,
+  DO_OR_DIE_AFTER_EMPTY: 2,   // consecutive empty raids before a Do-or-Die raid
+  LUNGE_REACH: 14,            // extra px of reach during a lunge (toe touch)
+  OUT_WALK_MS: 600,           // tween to the out box seat
+  REVIVE_RETURN_D: 6.0,       // m from midline where revived players walk back to
+  TAGGED_ALPHA: 0.55,         // tagged defenders fade until the raid ends
+
+  // HUD — score, dots, tags, banners (Step 5)
+  SCORE_Y: 26, SCORE_SIZE: '28px', TEAM_NAME_DX: 150,
+  DOTS_Y: 52, DOT_R: 5, DOT_GAP: 14, DOTS_DX: 150, DOT_OUT_COLOR: 0x555555,
+  TAGS_SIZE: '20px', TAGS_Y: 690, BONUS_COLOR: '#7CFC8A',
+  BANNER_Y: 96, BANNER_SIZE: '34px',
+  BANNER_COLORS: { doOrDie: '#FF6B5B', superTackle: '#FFE066' },
+  DEBUG_OVERLAY_X: 12, DEBUG_OVERLAY_Y: 600, DEBUG_OVERLAY_SIZE: '12px',
   POPUP_COLORS: { good: '#7CFC8A', bad: '#FF6B5B', neutral: '#FFE066' },
 
   // Formation slots (CLAUDE.md §10). Each slot, in metres, from the DEFENDERS' point of view:

@@ -45,6 +45,21 @@ export default class Player {
     return this;
   }
 
+  setAlpha(a) {
+    this.circle.setAlpha(a);
+    this.label.setAlpha(a);
+    return this;
+  }
+
+  // Tween to a spot (used for walking to / from the out box). Body follows the circle.
+  walkTo(x, y, ms) {
+    this.stop();
+    this.scene.tweens.add({
+      targets: this.circle, x, y, duration: ms,
+      onUpdate: () => this.body.reset(this.circle.x, this.circle.y),
+    });
+  }
+
   setVelocity(vx, vy) {
     this.body.setVelocity(vx, vy);
   }
@@ -69,5 +84,10 @@ export default class Player {
 
   distanceTo(other) {
     return Math.hypot(other.x - this.x, other.y - this.y);
+  }
+
+  // Gap between the two bodies' edges (what TAG_RANGE, GRAB_RANGE and SAFE_GAP measure).
+  gapTo(other) {
+    return this.distanceTo(other) - 2 * CONFIG.PLAYER_RADIUS;
   }
 }

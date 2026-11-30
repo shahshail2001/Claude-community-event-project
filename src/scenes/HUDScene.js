@@ -1,5 +1,7 @@
 import * as Phaser from 'phaser';
 import { CONFIG } from '../config.js';
+import { isSuperTackle } from '../systems/Rules.js';
+import { RAID } from '../systems/RaidManager.js';
 
 // Runs in parallel over MatchScene and only reads its state (§13).
 export default class HUDScene extends Phaser.Scene {
@@ -25,11 +27,75 @@ export default class HUDScene extends Phaser.Scene {
     this.raidClock = this.add.text(0, CONFIG.RAID_CLOCK_Y, '', {
       fontFamily: 'Arial', fontStyle: 'bold', fontSize: CONFIG.RAID_CLOCK_SIZE,
     }).setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD);
+
+    const bold = (size, color = '#ffffff') => ({ fontFamily: 'Arial', fontStyle: 'bold', fontSize: size, color });
+    const cx = CONFIG.GAME_W / 2;
+    this.scoreText = this.add.text(cx, CONFIG.SCORE_Y, '', bold(CONFIG.SCORE_SIZE)).setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD);
+    this.dots = this.add.graphics().setDepth(CONFIG.DEPTH_HUD);
+    this.tagsText = this.add.text(cx, CONFIG.TAGS_Y, '', bold(CONFIG.TAGS_SIZE)).setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD);
+    this.banner = this.add.text(cx, CONFIG.BANNER_Y, '', bold(CONFIG.BANNER_SIZE))
+      .setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD).setStroke('#000000', 5);
+    this.debugText = this.add.text(CONFIG.DEBUG_OVERLAY_X, CONFIG.DEBUG_OVERLAY_Y, '', {
+      fontFamily: 'monospace', fontSize: CONFIG.DEBUG_OVERLAY_SIZE, color: CONFIG.DEBUG_LABEL_COLOR,
+      backgroundColor: CONFIG.DEBUG_LABEL_BG, padding: CONFIG.DEBUG_LABEL_PAD,
+    }).setOrigin(0, 1).setDepth(CONFIG.DEPTH_HUD);
   }
 
   update(time) {
     this.drawBreath(time);
     this.drawRaidClock();
+    this.drawScore();
+    this.drawRaidInfo();
+    this.drawDebug();
+  }
+
+  // "SAB 18 – 15 NAR", left team first, + 7 players-on-court dots under each name (§13).
+  drawScore() {
+    const L = this.match.teamOnSide('left');
+    const R = this.match.teamOnSide('right');
+    if (!L || !R) return;
+    this.scoreText.setText(`${L.team.short}  ${L.score}  –  ${R.score}  ${R.team.short}`);
+
+    const g = this.dots;
+    g.clear();
+    const cx = CONFIG.GAME_W / 2;
+    for (const [t, dir] of [[L, -1], [R, 1]]) {
+      const color = parseInt(t.team.color.slice(1), 16);
+      const startX = cx + dir * CONFIG.DOTS_DX - (3 * CONFIG.DOT_GAP);
+      t.players.forEach((p, i) => {
+        g.fillStyle(p.isOut ? CONFIG.DOT_OUT_COLOR : color, 1);
+        g.fillCircle(startX + i * CONFIG.DOT_GAP, CONFIG.DOTS_Y, CONFIG.DOT_R);
+      });
+    }
+  }
+
+  // Tags this raid + bonus, and the DO OR DIE / SUPER TACKLE CHANCE banners.
+  drawRaidInfo() {
+    const raid = this.match.raid;
+    const live = raid?.state && raid.state !== RAID.RESOLVE;
+    if (!live) { this.tagsText.setText(''); this.banner.setText(''); return; }
+
+    const tags = raid.tagged.length;
+    this.tagsText.setText(`TAGS: ${tags}${raid.bonus ? '   ★ BONUS' : ''}`)
+      .setColor(raid.bonus ? CONFIG.BONUS_COLOR : '#ffffff');
+
+    if (raid.isDoOrDie) {
+      this.banner.setText('DO OR DIE').setColor(CONFIG.BANNER_COLORS.doOrDie);
+    } else if (isSuperTackle(raid.activeDefenders().length)) {
+      this.banner.setText('SUPER TACKLE CHANCE').setColor(CONFIG.BANNER_COLORS.superTackle);
+    } else {
+      this.banner.setText('');
+    }
+  }
+
+  // Debug overlay (toggle with `): each team's out-box order = revival order.
+  drawDebug() {
+    if (!this.match.debugOn) { this.debugText.setVisible(false); return; }
+    const lines = Object.values(this.match.teams).map((t) => {
+      const names = t.outQueue.map((id, i) => `${i + 1}.${this.match.player(id).name}`);
+      return `${t.team.short} out (${t.side}): ${names.join(' ') || '—'}   empty raids: ${t.emptyStreak}`;
+    });
+    this.debugText.setVisible(true).setText(lines.join('\n'));
   }
 
   // Raid clock (30 → 0) under the raiding team's half.

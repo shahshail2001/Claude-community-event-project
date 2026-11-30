@@ -1,5 +1,6 @@
-import { CONFIG, isOutOfBounds } from '../config.js';
+import { CONFIG, isOutOfBounds, isFullyPastBonus, sideOfX } from '../config.js';
 import Raider from '../entities/Raider.js';
+import { OUTCOME, isBonusAvailable } from './Rules.js';
 
 export const RAID = {
   READY: 'READY',       // players set, whistle about to blow
@@ -26,7 +27,7 @@ export default class RaidManager {
     this.raider = null;
   }
 
-  // opts: { raidingTeam, defendingTeam, raiderPlayer, onResolve }
+  // opts: { raidingTeam, defendingTeam, raiderPlayer, isDoOrDie, onResolve }
   start(opts) {
     this.opts = opts;
     this.raider = new Raider(opts.raiderPlayer, opts.raidingTeam.side);
@@ -34,7 +35,26 @@ export default class RaidManager {
     this.readyMs = CONFIG.READY_MS;
     this.noChantMs = 0;
     this.result = null;
+    this.tagged = [];      // defender ids, in the order they were touched
+    this.fouls = [];       // defender ids who stepped out / crossed the midline
+    this.holders = [];     // filled by the struggle (Step 7)
+    this.bonus = false;
+    this.isDoOrDie = Boolean(opts.isDoOrDie);
     this.state = RAID.READY;
+  }
+
+  // Defenders still able to play this raid (on court and not fouled).
+  activeDefenders() {
+    return this.opts.defendingTeam.players.filter((p) => !p.isOut && !this.fouls.includes(p.id));
+  }
+
+  isTagged(player) {
+    return this.tagged.includes(player.id);
+  }
+
+  // Tag when the gap between bodies is within TAG_RANGE (+ toe touch while lunging).
+  tagReach() {
+    return CONFIG.TAG_RANGE + (this.raider.isLunging() ? CONFIG.LUNGE_REACH : 0);
   }
 
   isActive() {
@@ -55,17 +75,20 @@ export default class RaidManager {
     this.raider.update(dtS, intent);
     const r = this.raider;
 
+    this.checkDefenderFouls();
     if (isOutOfBounds(r.x, r.y)) return this.raiderOut(RAIDER_OUT.BOUNDARY);
 
     if (this.state === RAID.APPROACH) {
       if (r.isInEnemyHalf()) this.state = RAID.IN_RAID;
       // Never crossed before the clock ran out: nothing happened → empty raid.
-      else if (this.clockS === 0) return this.finish({ outcome: 'safe', reason: 'Never crossed' });
+      else if (this.clockS === 0) return this.finish({ outcome: OUTCOME.SAFE, reason: 'Never crossed' });
       return;
     }
 
     if (this.state === RAID.IN_RAID) {
-      if (!r.isInEnemyHalf()) return this.finish({ outcome: 'safe', reason: 'Back safely' });
+      if (!r.isInEnemyHalf()) return this.finish({ outcome: OUTCOME.SAFE, reason: 'Back safely' });
+      this.checkTags();
+      this.checkBonus();
       this.noChantMs = r.chanting ? 0 : this.noChantMs + dtS * 1000;
       if (this.noChantMs > CONFIG.CHANT_GRACE_MS) return this.raiderOut(RAIDER_OUT.CHANT);
       if (r.breath <= 0) return this.raiderOut(RAIDER_OUT.BREATH);
@@ -73,8 +96,39 @@ export default class RaidManager {
     }
   }
 
+  checkTags() {
+    const reach = this.tagReach();
+    for (const d of this.activeDefenders()) {
+      if (!this.isTagged(d) && this.raider.player.gapTo(d) <= reach) {
+        this.tagged.push(d.id);
+        this.opts.onTag?.(d);
+      }
+    }
+  }
+
+  // §7: bonus when the raider's whole body crosses the bonus line with 6+ defenders on court.
+  checkBonus() {
+    if (this.bonus) return;
+    const r = this.raider;
+    if (isFullyPastBonus(r.x, CONFIG.PLAYER_RADIUS, r.enemySide) && isBonusAvailable(this.activeDefenders().length)) {
+      this.bonus = true;
+    }
+  }
+
+  // §7: a defender is out (+1 raiders) for stepping outside the boundary or crossing the midline.
+  checkDefenderFouls() {
+    const homeSide = this.opts.defendingTeam.side;
+    for (const d of this.activeDefenders()) {
+      if (isOutOfBounds(d.x, d.y) || sideOfX(d.x) !== homeSide) {
+        this.fouls.push(d.id);
+        d.stop();
+        this.opts.onFoul?.(d);
+      }
+    }
+  }
+
   raiderOut(reason) {
-    this.finish({ outcome: 'raider_out', reason });
+    this.finish({ outcome: OUTCOME.RAIDER_OUT, reason });
   }
 
   finish(partial) {
@@ -87,6 +141,12 @@ export default class RaidManager {
       defendingTeamId: this.opts.defendingTeam.team.id,
       breathLeft: this.raider.breath,
       clockLeft: this.clockS,
+      tagged: [...this.tagged],
+      fouls: [...this.fouls],
+      holders: [...this.holders],
+      bonus: this.bonus,
+      isDoOrDie: this.isDoOrDie,
+      defendersAtTackle: partial.defendersAtTackle ?? this.activeDefenders().length,
     };
     this.opts.onResolve(this.result);
   }
