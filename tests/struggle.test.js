@@ -32,4 +32,8 @@ test(`2 holders is hard but possible (${two.toFixed(1)} taps/s)`, () => {
 test(`3 holders is very hard (${three.toFixed(1)} taps/s, more than a fast human mash)`, () => {
   assert.ok(three > HUMAN_MASH_TPS);
 });
+const humanThree = three / CONFIG.HUMAN_PULL_MULT;
+test(`…still more than a fast human mash with HUMAN_PULL_MULT ${CONFIG.HUMAN_PULL_MULT} (${humanThree.toFixed(1)} taps/s)`, () => {
+  assert.ok(humanThree > HUMAN_MASH_TPS);
+});
 console.log(`\n${passed} struggle checks passed`);

@@ -39,6 +39,7 @@ no commentary, no AI captain, no API coach, no API match report, no server.
 kabaddi/
 ├── CLAUDE.md
 ├── index.html
+├── vite.config.js            ← relative base './' so dist/ works on any static host
 ├── src/
 │   ├── main.js               ← Phaser game config, scene list
 │   ├── config.js             ← ALL tunable values
@@ -340,7 +341,8 @@ Each formation = 7 slot positions (in metres from midline) defined in `config.js
   Raider gets a glow ring. Controlled defender gets an arrow marker.
 - **Effects:** dust particles when running/diving, floating "+1" on tags, screen shake on tackles,
   slow-motion on midline escapes, confetti on all out / win.
-- Font: a bold rounded display font from Google Fonts (e.g. "Baloo 2").
+- Font: "Baloo 2", **bundled** via the `@fontsource/baloo-2` npm package (never load Google Fonts —
+  the game makes no network requests).
 
 ---
 

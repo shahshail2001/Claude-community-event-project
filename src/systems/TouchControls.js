@@ -51,12 +51,11 @@ export default class TouchControls {
   onDown(p) {
     const T = CONFIG.TOUCH;
     if (this.hitsButton(p)) return;
+    if (this.pickDefender(p)) return;   // a tap on a defender selects him, even inside the joystick zone
     if (p.x < T.zoneW && this.joyPointer === null && p.y > CONFIG.GAME_H / 3) {
       this.joyPointer = p.id;
       this.onMove(p);
-      return;
     }
-    this.pickDefender(p);
   }
 
   onMove(p) {
@@ -83,9 +82,10 @@ export default class TouchControls {
   // Tap a defender to control him (when the human team defends).
   pickDefender(p) {
     const hd = this.match.humanDefence;
-    if (!hd?.defenders?.length) return;
+    if (!hd?.defenders?.length || this.match.isHumanRaid?.()) return false;
     const d = hd.free().find((x) => Math.hypot(x.x - p.x, x.y - p.y) <= CONFIG.TOUCH.tapPickR);
     if (d) hd.setControlled(d);
+    return Boolean(d);
   }
 
   // Only the buttons that matter right now are shown.

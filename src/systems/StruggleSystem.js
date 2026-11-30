@@ -40,7 +40,9 @@ export default class StruggleSystem {
     this.depthAtZero = Math.min(maxDepth, dist / (1 - this.meter / 100));
     this.y = raider.y;
     this.addHolder(holder);
-    if (holder.chainPartner) this.addHolder(holder.chainPartner); // chain partners join instantly
+    // Chain partners join instantly (§9) — only a partner who is still linked and in play.
+    const p = holder.chainPartner;
+    if (p && p.chainPartner === holder && p.state !== 'OUT' && (p.state === 'CHAIN' || p.followLeader === holder)) this.addHolder(p);
   }
 
   addHolder(defender) {

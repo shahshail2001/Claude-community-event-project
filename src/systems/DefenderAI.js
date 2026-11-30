@@ -28,6 +28,8 @@ export default class DefenderAI {
   }
 
   think(d, team, raid, ms) {
+    // An AI chain only lasts for its attack: once a defender stops chaining, let go of the partner.
+    if (d.chainPartner && !d.followLeader && d.state !== DSTATE.CHAIN) this.breakChain(d);
     const r = raid.raider;
     const gap = d.player.gapTo(r.player);
     const raiderInOurHalf = r.isInEnemyHalf();
@@ -91,6 +93,14 @@ export default class DefenderAI {
     partner.timerMs = CONFIG.ATTACK_MAX_MS;
     d.chainPartner = partner;
     partner.chainPartner = d;
+  }
+
+  breakChain(d) {
+    const p = d.chainPartner;
+    d.chainPartner = null;
+    if (!p || p.humanControlled || p.followLeader) return;
+    p.chainPartner = null;
+    if (p.state === DSTATE.CHAIN) p.state = DSTATE.HOLD;
   }
 
   act(d, raid) {

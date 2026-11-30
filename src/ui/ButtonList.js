@@ -31,11 +31,18 @@ export default class ButtonList {
       const kb = scene.input.keyboard;
       const prev = horizontal ? ['LEFT', 'A'] : ['UP', 'W'];
       const next = horizontal ? ['RIGHT', 'D'] : ['DOWN', 'S'];
+      // Each key press is handled by one list only: a list that becomes visible because of a press
+      // (e.g. MENU → SETTINGS) must not also act on that same press.
+      const once = (fn) => (event) => {
+        if (!this.active() || event?.__kabaddiHandled) return;
+        if (event) event.__kabaddiHandled = true;
+        fn();
+      };
       this.handlers = [
-        ...prev.map((k) => [`keydown-${k}`, () => this.move(-1)]),
-        ...next.map((k) => [`keydown-${k}`, () => this.move(1)]),
-        ['keydown-ENTER', () => this.press(this.focus)],
-        ['keydown-SPACE', () => this.press(this.focus)],
+        ...prev.map((k) => [`keydown-${k}`, once(() => this.move(-1))]),
+        ...next.map((k) => [`keydown-${k}`, once(() => this.move(1))]),
+        ['keydown-ENTER', once(() => this.press(this.focus))],
+        ['keydown-SPACE', once(() => this.press(this.focus))],
       ];
       for (const [ev, fn] of this.handlers) kb.on(ev, fn);
       scene.events.once('shutdown', () => this.destroy());
