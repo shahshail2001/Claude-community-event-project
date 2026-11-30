@@ -69,12 +69,6 @@ export const CONFIG = {
   JERSEY_FONT_SIZE: '14px',
   STAMINA_MAX: 100,
 
-  // TEMPORARY until Step 9 (Team Select / Toss): who plays and who defends
-  DEV_TEAM_LEFT: 'sabarmati',
-  DEV_TEAM_RIGHT: 'narmada',
-  DEV_DEFENDING_SIDE: 'right',
-  DEV_FORMATION: 'standard',
-  DEV_RAIDER_INDEX: 0,        // TEMPORARY: which raiding-team player the human controls
 
   // ── Movement & stats (Step 3) ──
   MAX_DT_MS: 50,              // clamp long frames so a tab switch can't teleport anyone
@@ -131,7 +125,7 @@ export const CONFIG = {
     medium: { reactionMs: 450, aggression: 1.0, pull: 1.0,  chainChance: 0.25 },
     hard:   { reactionMs: 250, aggression: 1.3, pull: 1.25, chainChance: 0.45 },
   },
-  DEV_DIFFICULTY: 'medium',   // TEMPORARY until Team Select (Step 9)
+  DEFAULT_DIFFICULTY: 'medium',
 
   // ── Defender AI (Step 6) ──
   AI_DECISION_MS: 250,        // how often a defender re-thinks (plus its reaction delay)
@@ -196,12 +190,44 @@ export const CONFIG = {
   AI_ARRIVE_M: 0.3, AI_PROBE_PERIOD_MS: 300, AI_BREATH_MARGIN: 0.05, AI_STEER_DEADZONE: 8,
 
   // ── Human defending (Step 8, §8) ──
-  DEV_HUMAN_SIDE: 'left',     // TEMPORARY until Step 9: the human's team
   AUTO_SWITCH_IDLE_MS: 600,   // with AUTO_SWITCH: no movement input this long → nearest defender
   GRAB_WHIFF_MS: 400,         // J out of range: can't grab again for this long
   CHAIN_SIDE_GAP: 36,         // px: chain partner stands this far beside you
   MARKER_COLOR: 0xffffff, MARKER_W: 3, MARKER_R: 24, CHAIN_COLOR: 0xffe066,
   PERFECT_TEXT_COLOR: '#7CFC8A', PERFECT_TEXT_SIZE: '28px', PERFECT_TEXT_MS: 700, FLOAT_TEXT_RISE: 30,
+
+  // ── Match flow (Step 9) ──
+  BOOT_MS: 700,               // loading-bar fill time
+  HUMAN_FORMATION: 'standard',
+  FAST_RAIDER_SPEED: 9,       // TeamAI: opponent raider this fast → deep_corners
+  FEW_DEFENDERS: 4,           // TeamAI: this many or fewer defenders left → deep_corners
+  TEAM_AI_STAMINA_WEIGHT: 0.5, // raider pick = raidSkill × (1 − w + w × stamina/100)
+  COIN_FLIP_MS: 1500, COIN_R: 70, COIN_SPINS: 9,
+  HALF_TEXT_X: 330, CLOCK_X: 950, CLOCK_SIZE: '20px',  // HUD top row (y = SCORE_Y)
+
+  // UI look (plain until the Art step)
+  FONT: 'Arial',
+  UI: {
+    bg: 0x1a1410, panel: 0x2a1d14, panelAlpha: 0.95, stroke: 0xf2c14e,
+    text: '#ffffff', dim: '#9a8a7a', accent: '#F2C14E', good: '#7CFC8A', bad: '#FF6B5B',
+    btnW: 300, btnH: 48, btnGap: 14, btnFont: '22px', btnColor: 0x3a2a1c, btnFocus: 0x8a5a33,
+    titleFont: '52px', headFont: '28px', bodyFont: '18px', smallFont: '14px',
+  },
+  CARD_W: 150, CARD_H: 180, CARD_GAP: 12, CARD_Y: 380,
+  // Menu-screen layout (px)
+  LAYOUT: {
+    titleY: 120, subY: 180, menuY: 280, menuW: 380, footerDy: 30,
+    bootBarW: 400, bootBarH: 18, bootTitleDy: -60, bootBarDy: 20,
+  },
+  MODES: { practice: false, twoPlayer: false },   // switched on in Step 18
+  TEAM_SELECT: { rowY: [200, 340, 470], startY: 590, chipW: 150, chipH: 56, chipGap: 14, labelDy: -52, nameDy: 44 },
+  TOSS: { coinY: 300, callY: 470, resultY: 430, choiceY: 520 },
+  HOW_TO: { titleY: 50, textY: 100, rulesX: 60, controlsX: 680, lineSpacing: 6, backY: 660,
+    demo: { x: 760, y: 420, w: 420, h: 160 }, demoR: 12, demoMs: 900 },
+  PAUSE_PANEL: { w: 420, h: 330, titleDy: -110, btnDy: -40 },
+  END_SCREENS: { titleY: 70, scoreY: 140, lineGap: 34, buttonsY: 670 },
+  VOLUME_STEPS: [0.25, 0.5, 0.7, 1],
+  STAMINA_BAR_H: 8,
   POPUP_COLORS: { good: '#7CFC8A', bad: '#FF6B5B', neutral: '#FFE066' },
 
   // Formation slots (CLAUDE.md §10). Each slot, in metres, from the DEFENDERS' point of view:

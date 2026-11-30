@@ -31,6 +31,8 @@ export default class HUDScene extends Phaser.Scene {
     const bold = (size, color = '#ffffff') => ({ fontFamily: 'Arial', fontStyle: 'bold', fontSize: size, color });
     const cx = CONFIG.GAME_W / 2;
     this.scoreText = this.add.text(cx, CONFIG.SCORE_Y, '', bold(CONFIG.SCORE_SIZE)).setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD);
+    this.halfText = this.add.text(CONFIG.HALF_TEXT_X, CONFIG.SCORE_Y, '', bold(CONFIG.CLOCK_SIZE, CONFIG.UI.accent)).setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD);
+    this.clockText = this.add.text(CONFIG.CLOCK_X, CONFIG.SCORE_Y, '', bold(CONFIG.CLOCK_SIZE)).setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD);
     this.dots = this.add.graphics().setDepth(CONFIG.DEPTH_HUD);
     this.tug = this.add.graphics().setDepth(CONFIG.DEPTH_HUD);
     this.marker = this.add.graphics().setDepth(CONFIG.DEPTH_HUD);
@@ -87,6 +89,13 @@ export default class HUDScene extends Phaser.Scene {
     const R = this.match.teamOnSide('right');
     if (!L || !R) return;
     this.scoreText.setText(`${L.team.short}  ${L.score}  –  ${R.score}  ${R.team.short}`);
+    const m = this.match.manager;
+    if (m) {
+      const golden = m.phase === 'golden';
+      this.halfText.setText(golden ? 'GOLDEN RAID' : m.half === 1 ? '1st HALF' : '2nd HALF');
+      const secs = Math.ceil(m.clockS);
+      this.clockText.setText(golden ? '' : `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`);
+    }
 
     const g = this.dots;
     g.clear();
@@ -133,7 +142,7 @@ export default class HUDScene extends Phaser.Scene {
   // Raid clock (30 → 0) under the raiding team's half.
   drawRaidClock() {
     const raid = this.match.raid;
-    if (!raid?.raider) { this.raidClock.setVisible(false); return; }
+    if (!raid?.raider || this.match.betweenRaids) { this.raidClock.setVisible(false); return; }
     const s = Math.ceil(raid.clockS);
     const dir = raid.raider.ownSide === 'left' ? -1 : 1;
     this.raidClock.setVisible(true)
