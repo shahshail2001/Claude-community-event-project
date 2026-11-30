@@ -58,6 +58,96 @@ export const CONFIG = {
   DEBUG_LABEL_ROW_GAP: 22,    // px between label rows (end / bonus / baulk)
   DEBUG_LABEL_OFFSET: 4,      // px gap between a label and the line/box it names
   DEBUG_START_ON: false,
+
+  // Draw order (higher = on top)
+  DEPTH: { COURT: 0, PLAYERS: 10, DEBUG: 100 },
+
+  // Players (plain circles until the Art step)
+  PLAYER_RADIUS: 16,          // px
+  PLAYER_OUTLINE_W: 2,
+  PLAYER_OUTLINE_COLOR: 0x1a1008,
+  JERSEY_FONT_SIZE: '14px',
+  STAMINA_MAX: 100,
+
+  // TEMPORARY until Step 9 (Team Select / Toss): who plays and who defends
+  DEV_TEAM_LEFT: 'sabarmati',
+  DEV_TEAM_RIGHT: 'narmada',
+  DEV_DEFENDING_SIDE: 'right',
+  DEV_FORMATION: 'standard',
+
+  // Formation slots (CLAUDE.md §10). Each slot, in metres, from the DEFENDERS' point of view:
+  //   d   = depth behind the midline (0 = midline, 6.5 = end line)
+  //   lat = sideways offset from the court's centre line; negative = defender's LEFT as they face
+  //         the midline, positive = their RIGHT.
+  // So the far half is a 180° rotation, not a mirror: "chain_left" is always the defenders' own left.
+  // Slots run left corner → right corner; `role` decides which roster player stands there.
+  FORMATIONS: {
+    standard: [
+      { d: 4.2, lat: -4.2, role: 'corner' },
+      { d: 4.8, lat: -2.9, role: 'allrounder' },
+      { d: 5.3, lat: -1.5, role: 'raider' },
+      { d: 5.6, lat: 0, role: 'cover' },
+      { d: 5.3, lat: 1.5, role: 'raider' },
+      { d: 4.8, lat: 2.9, role: 'allrounder' },
+      { d: 4.2, lat: 4.2, role: 'corner' },
+    ],
+    deep_corners: [
+      { d: 5.7, lat: -4.3, role: 'corner' },
+      { d: 5.2, lat: -2.8, role: 'allrounder' },
+      { d: 5.5, lat: -1.4, role: 'raider' },
+      { d: 5.9, lat: 0, role: 'cover' },
+      { d: 5.5, lat: 1.4, role: 'raider' },
+      { d: 5.2, lat: 2.8, role: 'allrounder' },
+      { d: 5.7, lat: 4.3, role: 'corner' },
+    ],
+    high_press: [
+      { d: 3.4, lat: -4.0, role: 'corner' },
+      { d: 3.8, lat: -2.7, role: 'allrounder' },
+      { d: 4.1, lat: -1.4, role: 'raider' },
+      { d: 4.4, lat: 0, role: 'cover' },
+      { d: 4.1, lat: 1.4, role: 'raider' },
+      { d: 3.8, lat: 2.7, role: 'allrounder' },
+      { d: 3.4, lat: 4.0, role: 'corner' },
+    ],
+    chain_left: [ // left corner + left in stand linked, ready to chain
+      { d: 4.4, lat: -3.6, role: 'corner' },
+      { d: 4.4, lat: -2.9, role: 'allrounder' },
+      { d: 5.0, lat: -1.6, role: 'raider' },
+      { d: 5.5, lat: 0, role: 'cover' },
+      { d: 5.2, lat: 1.6, role: 'raider' },
+      { d: 4.9, lat: 2.9, role: 'allrounder' },
+      { d: 4.3, lat: 4.2, role: 'corner' },
+    ],
+    chain_right: [ // exact lateral mirror of chain_left
+      { d: 4.3, lat: -4.2, role: 'corner' },
+      { d: 4.9, lat: -2.9, role: 'allrounder' },
+      { d: 5.2, lat: -1.6, role: 'raider' },
+      { d: 5.5, lat: 0, role: 'cover' },
+      { d: 5.0, lat: 1.6, role: 'raider' },
+      { d: 4.4, lat: 2.9, role: 'allrounder' },
+      { d: 4.4, lat: 3.6, role: 'corner' },
+    ],
+    bait_center: [ // cover steps forward as bait, the rest sit deep to trap
+      { d: 4.4, lat: -4.3, role: 'corner' },
+      { d: 5.2, lat: -3.0, role: 'allrounder' },
+      { d: 5.6, lat: -1.8, role: 'raider' },
+      { d: 3.6, lat: 0, role: 'cover' },
+      { d: 5.6, lat: 1.8, role: 'raider' },
+      { d: 5.2, lat: 3.0, role: 'allrounder' },
+      { d: 4.4, lat: 4.3, role: 'corner' },
+    ],
+  },
+
+  // Raiding team waits in a line in its own half (same slot format as formations)
+  WAITING_SLOTS: [
+    { d: 5.5, lat: -3.6, role: 'corner' },
+    { d: 5.5, lat: -2.4, role: 'allrounder' },
+    { d: 5.5, lat: -1.2, role: 'raider' },
+    { d: 5.5, lat: 0, role: 'cover' },
+    { d: 5.5, lat: 1.2, role: 'raider' },
+    { d: 5.5, lat: 2.4, role: 'allrounder' },
+    { d: 5.5, lat: 3.6, role: 'corner' },
+  ],
 };
 
 // Derived court geometry in pixels. Pure (no Phaser) so rules/AI can reuse it.
@@ -88,4 +178,13 @@ export function courtGeometry(c = CONFIG) {
       right: { x: right + gap, y: boxY, w: boxW, h: boxH },
     },
   };
+}
+
+// Converts a slot {d, lat} (metres, defenders' view) to pixels for a team on `side` ('left'|'right').
+// Left-side team faces +x (their right hand points down the screen); right-side team faces -x.
+export function slotToPx(slot, side, c = CONFIG, geo = courtGeometry(c)) {
+  const m = c.PX_PER_M;
+  const cy = geo.top + geo.height / 2;
+  if (side === 'left') return { x: geo.midX - slot.d * m, y: cy + slot.lat * m };
+  return { x: geo.midX + slot.d * m, y: cy - slot.lat * m };
 }

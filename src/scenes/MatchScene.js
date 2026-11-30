@@ -1,7 +1,9 @@
 import * as Phaser from 'phaser';
-import { CONFIG, courtGeometry } from '../config.js';
+import { CONFIG, courtGeometry, slotToPx } from '../config.js';
+import { getTeam } from '../data/teams.js';
+import Player from '../entities/Player.js';
 
-// The court + (later) gameplay. Step 1: court lines, out boxes, debug labels.
+// The court + (later) gameplay. Step 1: court + debug labels. Step 2: both teams placed.
 export default class MatchScene extends Phaser.Scene {
   constructor() {
     super('MatchScene');
@@ -10,12 +12,14 @@ export default class MatchScene extends Phaser.Scene {
   init() {
     this.debugOn = CONFIG.DEBUG_START_ON;
     this.debugLabels = [];
+    this.teams = {};   // keyed by court side: { left: { team, players }, right: {...} }
   }
 
   create() {
     this.court = courtGeometry();
     this.drawCourt();
     this.createDebugLabels();
+    this.createTeams();
 
     const key = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.BACKTICK);
     key.on('down', () => this.setDebug(!this.debugOn));
@@ -24,7 +28,7 @@ export default class MatchScene extends Phaser.Scene {
 
   drawCourt() {
     const c = this.court;
-    const g = this.add.graphics();
+    const g = this.add.graphics().setDepth(CONFIG.DEPTH.COURT);
 
     // Ground
     g.fillStyle(CONFIG.COURT_COLOR, 1);
@@ -87,12 +91,37 @@ export default class MatchScene extends Phaser.Scene {
       color: CONFIG.DEBUG_LABEL_COLOR,
       backgroundColor: CONFIG.DEBUG_LABEL_BG,
       padding: CONFIG.DEBUG_LABEL_PAD,
-    }).setOrigin(originX, originY);
+    }).setOrigin(originX, originY).setDepth(CONFIG.DEPTH.DEBUG);
     this.debugLabels.push(label);
   }
 
   setDebug(on) {
     this.debugOn = on;
     for (const label of this.debugLabels) label.setVisible(on);
+  }
+
+  // TEMPORARY team/side choice from config until Step 9 (Team Select / Toss).
+  createTeams() {
+    const defending = CONFIG.DEV_DEFENDING_SIDE;
+    for (const side of ['left', 'right']) {
+      const team = getTeam(side === 'left' ? CONFIG.DEV_TEAM_LEFT : CONFIG.DEV_TEAM_RIGHT);
+      const players = team.players.map((entry) => new Player(this, entry, team));
+      const slots = side === defending
+        ? CONFIG.FORMATIONS[CONFIG.DEV_FORMATION]
+        : CONFIG.WAITING_SLOTS;
+      this.placeInSlots(players, slots, side);
+      this.teams[side] = { team, players };
+    }
+  }
+
+  // Each slot takes the first not-yet-placed player whose role matches the slot's role.
+  placeInSlots(players, slots, side) {
+    const free = [...players];
+    for (const slot of slots) {
+      const i = free.findIndex((pl) => pl.role === slot.role);
+      if (i === -1) throw new Error(`No free ${slot.role} for slot`);
+      const { x, y } = slotToPx(slot, side);
+      free.splice(i, 1)[0].setPosition(x, y);
+    }
   }
 }
