@@ -124,6 +124,41 @@ export const CONFIG = {
   BANNER_Y: 96, BANNER_SIZE: '34px',
   BANNER_COLORS: { doOrDie: '#FF6B5B', superTackle: '#FFE066' },
   DEBUG_OVERLAY_X: 12, DEBUG_OVERLAY_Y: 600, DEBUG_OVERLAY_SIZE: '12px',
+
+  // ── Difficulty (§10) — affects AI only ──
+  DIFFICULTY: {
+    easy:   { reactionMs: 700, aggression: 0.7, pull: 0.8,  chainChance: 0.10 },
+    medium: { reactionMs: 450, aggression: 1.0, pull: 1.0,  chainChance: 0.25 },
+    hard:   { reactionMs: 250, aggression: 1.3, pull: 1.25, chainChance: 0.45 },
+  },
+  DEV_DIFFICULTY: 'medium',   // TEMPORARY until Team Select (Step 9)
+
+  // ── Defender AI (Step 6) ──
+  AI_DECISION_MS: 250,        // how often a defender re-thinks (plus its reaction delay)
+  AI_MIDLINE_MARGIN: 30,      // AI defenders never target closer than this (px) to the midline
+  AI_EDGE_MARGIN: 24,         // … or to the boundary (px, beyond their own radius)
+  HOLD_MIRROR: 0.3,           // HOLD: fraction of the raider's y offset a defender mirrors
+  STALK_RADIUS: 230,          // px: defenders this close to a raider past the baulk line stalk him
+  RETREAT_TRIGGER_GAP: 110,   // px gap: a lunge toward a defender inside this makes him back off
+  RETREAT_MS: 450,
+  RETREAT_DOT: 0.6,           // how directly the lunge must point at the defender (cos of angle)
+  ATTACK_RANGE: 120,          // px gap: attacks only start inside this
+  ATTACK_BREATH: 0.3,         // raider breath below this → attack
+  ATTACK_BACK_TURNED_DOT: -0.3, // raider facing away from the defender (cos) → attack
+  SUPPORT_RANGE: 140,         // px gap: teammates this close to the raider count as support
+  SUPPORT_NEEDED: 2,
+  ATTACK_ROLL: 0.18,          // per decision: chance × aggression to attack anyway
+  ATTACK_SPEED_MULT: 1.35,    // dash speed
+  ATTACK_MAX_MS: 900,         // give up an attack after this long
+  GRAB_BASE: 0.55,            // grab success = base + (tackleSkill − raider agility) × skill
+  GRAB_SKILL: 0.06,
+  GRAB_LUNGE_PENALTY: 0.12,   // harder to grab a lunging raider
+  GRAB_CHAIN_BONUS: 0.15,
+  GRAB_MIN: 0.15, GRAB_MAX: 0.9,
+  GRAB_FAIL_STUN_MS: 700,     // a defender who misses is stuck (and usually tagged)
+  AGGRESSION_BASE: 0.5,       // aggression = (base + tackleSkill/20) × difficulty
+  REACTION_AGILITY: 0.03,     // each agility point above 5 shaves 3 % off the reaction delay
+  ARRIVE_PX: 2, ARRIVE_EASE: 8,   // AI movers stop within 2 px and slow down over the last few px
   POPUP_COLORS: { good: '#7CFC8A', bad: '#FF6B5B', neutral: '#FFE066' },
 
   // Formation slots (CLAUDE.md §10). Each slot, in metres, from the DEFENDERS' point of view:

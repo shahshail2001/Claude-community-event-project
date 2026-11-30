@@ -4,6 +4,8 @@ import { getTeam } from '../data/teams.js';
 import Player from '../entities/Player.js';
 import InputManager from '../systems/InputManager.js';
 import RaidManager, { RAID } from '../systems/RaidManager.js';
+import Defender, { DSTATE } from '../entities/Defender.js';
+import DefenderAI from '../systems/DefenderAI.js';
 import { applyRaid, isDoOrDie, OUTCOME } from '../systems/Rules.js';
 
 // The court + gameplay orchestration.
@@ -18,6 +20,8 @@ export default class MatchScene extends Phaser.Scene {
     // keyed by team id: { team, players, side, score, outQueue: [player ids], emptyStreak }
     this.teams = {};
     this.raidNo = 0;
+    this.defenders = []; // Defender[] for the current raid
+    this.difficulty = CONFIG.DIFFICULTY[CONFIG.DEV_DIFFICULTY];
   }
 
   create() {
@@ -28,6 +32,7 @@ export default class MatchScene extends Phaser.Scene {
 
     this.input1 = new InputManager(this, 'solo');
     this.raid = new RaidManager(this);
+    this.defenderAI = new DefenderAI(this.difficulty);
     this.startDevRaid();
 
     const key = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.BACKTICK);
@@ -45,6 +50,10 @@ export default class MatchScene extends Phaser.Scene {
   update(time, delta) {
     const dtS = Math.min(delta, CONFIG.MAX_DT_MS) / 1000;
     this.raid.update(dtS, this.input1.read());
+    const inPlay = this.raid.state === RAID.APPROACH || this.raid.state === RAID.IN_RAID;
+    const live = this.defenders.filter((d) => d.state !== DSTATE.OUT);
+    this.defenderAI.update(dtS, live, this.raid, inPlay);
+    if (this.raid.state === RAID.RESOLVE) for (const d of this.defenders) d.player.stop();
   }
 
   syncViews() {
@@ -84,12 +93,15 @@ export default class MatchScene extends Phaser.Scene {
     this.placeTeams();
   }
 
-  placeTeams() {
-    const defending = CONFIG.DEV_DEFENDING_SIDE;
+  // Returns the defending team's placements [{ player, x, y }] (their formation homes).
+  placeTeams(defendingSide = CONFIG.DEV_DEFENDING_SIDE, formation = CONFIG.DEV_FORMATION) {
+    let homes = [];
     for (const t of Object.values(this.teams)) {
-      const slots = t.side === defending ? CONFIG.FORMATIONS[CONFIG.DEV_FORMATION] : CONFIG.WAITING_SLOTS;
-      this.placeInSlots(t.players.filter((p) => !p.isOut), slots, t.side);
+      const slots = t.side === defendingSide ? CONFIG.FORMATIONS[formation] : CONFIG.WAITING_SLOTS;
+      const placed = this.placeInSlots(t.players.filter((p) => !p.isOut), slots, t.side);
+      if (t.side === defendingSide) homes = placed;
     }
+    return homes;
   }
 
   // TEMPORARY: the human's team raids every time until the match flow (Step 9).
@@ -105,15 +117,21 @@ export default class MatchScene extends Phaser.Scene {
 
   beginRaid(raiding, defending, player) {
     for (const t of Object.values(this.teams)) for (const p of t.players) p.setAlpha(1);
-    this.placeTeams();
+    const homes = this.placeTeams(defending.side);
+    this.defenders = homes.map((h) => new Defender(h.player, defending.side, h, this.difficulty));
     this.layoutOutBoxes(false);
     this.placeRaider(player, raiding.side);
     this.input1.clear();
-    const fade = (d) => d.setAlpha(CONFIG.TAGGED_ALPHA);
+    const fade = (p) => p.setAlpha(CONFIG.TAGGED_ALPHA);
+    const foul = (p) => {
+      fade(p);
+      const d = this.defenders.find((x) => x.player === p);
+      if (d) d.state = DSTATE.OUT;
+    };
     this.raid.start({
       raidingTeam: raiding, defendingTeam: defending, raiderPlayer: player,
       isDoOrDie: isDoOrDie(raiding.emptyStreak),
-      onTag: fade, onFoul: fade,
+      onTag: fade, onFoul: foul,
       onResolve: (result) => this.onRaidResolved(result),
     });
   }
@@ -230,16 +248,19 @@ export default class MatchScene extends Phaser.Scene {
     const chosen = CONFIG.SLOT_PRIORITY.slice(0, players.length).map((i) => slots[i]);
     const free = [...players];
     const pending = [];
+    const placed = [];
+    const put = (player, slot) => {
+      const { x, y } = slotToPx(slot, side);
+      player.setPosition(x, y);
+      placed.push({ player, x, y });
+    };
     for (const slot of chosen) {
       const i = free.findIndex((pl) => pl.role === slot.role);
       if (i === -1) { pending.push(slot); continue; }
-      const { x, y } = slotToPx(slot, side);
-      free.splice(i, 1)[0].setPosition(x, y);
+      put(free.splice(i, 1)[0], slot);
     }
-    for (const slot of pending) {
-      const { x, y } = slotToPx(slot, side);
-      free.shift().setPosition(x, y);
-    }
+    for (const slot of pending) put(free.shift(), slot);
+    return placed;
   }
 
   // ── Court drawing (Step 1) ─────────────────────────────

@@ -127,6 +127,17 @@ export default class RaidManager {
     }
   }
 
+  // A defender got hold of the raider in the defenders' half.
+  // Step 6: instant tackle. (Step 7 replaces this with the struggle.)
+  grab(defender) {
+    if (this.state !== RAID.IN_RAID) return;
+    this.finish({
+      outcome: OUTCOME.TACKLED,
+      reason: `Tackled by ${defender.player.name}`,
+      defendersAtTackle: this.activeDefenders().length,
+    });
+  }
+
   raiderOut(reason) {
     this.finish({ outcome: OUTCOME.RAIDER_OUT, reason });
   }
