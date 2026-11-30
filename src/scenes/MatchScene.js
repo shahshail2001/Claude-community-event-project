@@ -2,8 +2,8 @@ import * as Phaser from 'phaser';
 import { CONFIG, courtGeometry, slotToPx } from '../config.js';
 import { getTeam } from '../data/teams.js';
 import Player from '../entities/Player.js';
-import Raider from '../entities/Raider.js';
 import InputManager from '../systems/InputManager.js';
+import RaidManager, { RAID } from '../systems/RaidManager.js';
 
 // The court + gameplay orchestration.
 export default class MatchScene extends Phaser.Scene {
@@ -15,7 +15,7 @@ export default class MatchScene extends Phaser.Scene {
     this.debugOn = CONFIG.DEBUG_START_ON;
     this.debugLabels = [];
     this.teams = {};    // keyed by team id: { team, players, side }
-    this.raider = null; // the active Raider (human-controlled for now)
+    this.raidNo = 0;
   }
 
   create() {
@@ -25,6 +25,7 @@ export default class MatchScene extends Phaser.Scene {
     this.createTeams();
 
     this.input1 = new InputManager(this, 'solo');
+    this.raid = new RaidManager(this);
     this.startDevRaid();
 
     const key = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.BACKTICK);
@@ -41,7 +42,7 @@ export default class MatchScene extends Phaser.Scene {
 
   update(time, delta) {
     const dtS = Math.min(delta, CONFIG.MAX_DT_MS) / 1000;
-    if (this.raider) this.raider.update(dtS, this.input1.read());
+    this.raid.update(dtS, this.input1.read());
   }
 
   syncViews() {
@@ -50,7 +51,7 @@ export default class MatchScene extends Phaser.Scene {
 
   // Read by HUDScene: the raider whose breath bar is shown.
   humanRaider() {
-    return this.raider;
+    return this.raid.state && this.raid.state !== RAID.RESOLVE ? this.raid.raider : null;
   }
 
   teamOnSide(side) {
@@ -77,14 +78,33 @@ export default class MatchScene extends Phaser.Scene {
     }
   }
 
-  // TEMPORARY: the human raids every time until the raid flow exists (Step 4+).
+  // TEMPORARY: the human raids every time with the same player until the match flow (Step 9).
   startDevRaid() {
-    const raiding = this.teamOnSide(CONFIG.DEV_DEFENDING_SIDE === 'left' ? 'right' : 'left');
+    this.raidNo += 1;
+    const raidingSide = CONFIG.DEV_DEFENDING_SIDE === 'left' ? 'right' : 'left';
+    const raiding = this.teamOnSide(raidingSide);
+    const defending = this.teamOnSide(CONFIG.DEV_DEFENDING_SIDE);
     const player = raiding.players[CONFIG.DEV_RAIDER_INDEX];
-    const dir = raiding.side === 'left' ? -1 : 1;
+    this.placeTeams();
+    this.placeRaider(player, raiding.side);
+    this.input1.clear();
+    this.raid.start({
+      raidingTeam: raiding, defendingTeam: defending, raiderPlayer: player,
+      onResolve: (result) => this.onRaidResolved(result),
+    });
+  }
+
+  placeRaider(player, side) {
+    const dir = side === 'left' ? -1 : 1;
     player.setPosition(this.court.midX + dir * CONFIG.RAIDER_START_D * CONFIG.PX_PER_M,
       this.court.top + this.court.height / 2);
-    this.raider = new Raider(player, raiding.side);
+  }
+
+  onRaidResolved(result) {
+    const popup = result.outcome === 'safe'
+      ? { title: 'EMPTY RAID', subtitle: result.reason, tone: 'neutral' }
+      : { title: 'RAIDER OUT!', subtitle: result.reason, tone: 'bad' };
+    this.scene.launch('RaidResultScene', { ...popup, onClose: () => this.startDevRaid() });
   }
 
   // Works for any number of players (1–7). Uses the slots in SLOT_PRIORITY order, so a short-handed

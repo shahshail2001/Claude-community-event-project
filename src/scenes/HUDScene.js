@@ -21,10 +21,27 @@ export default class HUDScene extends Phaser.Scene {
       backgroundColor: CONFIG.BUBBLE_BG,
       padding: CONFIG.BUBBLE_PAD,
     }).setOrigin(0.5, 1).setDepth(CONFIG.DEPTH_HUD).setVisible(false);
+
+    this.raidClock = this.add.text(0, CONFIG.RAID_CLOCK_Y, '', {
+      fontFamily: 'Arial', fontStyle: 'bold', fontSize: CONFIG.RAID_CLOCK_SIZE,
+    }).setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD);
   }
 
   update(time) {
     this.drawBreath(time);
+    this.drawRaidClock();
+  }
+
+  // Raid clock (30 → 0) under the raiding team's half.
+  drawRaidClock() {
+    const raid = this.match.raid;
+    if (!raid?.raider) { this.raidClock.setVisible(false); return; }
+    const s = Math.ceil(raid.clockS);
+    const dir = raid.raider.ownSide === 'left' ? -1 : 1;
+    this.raidClock.setVisible(true)
+      .setX(CONFIG.GAME_W / 2 + dir * CONFIG.RAID_CLOCK_DX)
+      .setText(`RAID ${s}`)
+      .setColor(s <= CONFIG.RAID_CLOCK_WARN_S ? CONFIG.RAID_CLOCK_WARN_COLOR : CONFIG.RAID_CLOCK_COLOR);
   }
 
   drawBreath(time) {

@@ -95,6 +95,17 @@ export const CONFIG = {
   BUBBLE_SHAKE_PX: 3,         // jitter when breath is low
   BUBBLE_COLOR: '#1a1008', BUBBLE_BG: '#fff8e1', BUBBLE_PAD: { x: 6, y: 3 },
 
+  // ── Raid flow (Step 4) ──
+  READY_MS: 900,              // pause before the whistle; raider can't move yet
+  RESULT_POPUP_MS: 1800,      // how long the Raid Result popup stays up
+  POPUP_W: 520, POPUP_H: 150, POPUP_Y: 300,
+  POPUP_BG: 0x120c08, POPUP_BG_ALPHA: 0.88,
+  POPUP_TITLE_SIZE: '40px', POPUP_SUB_SIZE: '18px',
+  POPUP_TITLE_DY: -22, POPUP_SUB_DY: 30, POPUP_TEXT_PAD: 40,
+  RAID_CLOCK_SIZE: '30px', RAID_CLOCK_Y: 690, RAID_CLOCK_DX: 200,   // shown below the raider's half
+  RAID_CLOCK_WARN_S: 5, RAID_CLOCK_COLOR: '#ffffff', RAID_CLOCK_WARN_COLOR: '#ff6b5b',
+  POPUP_COLORS: { good: '#7CFC8A', bad: '#FF6B5B', neutral: '#FFE066' },
+
   // Formation slots (CLAUDE.md §10). Each slot, in metres, from the DEFENDERS' point of view:
   //   d   = depth behind the midline (0 = midline, 6.5 = end line)
   //   lat = sideways offset from the court's centre line; negative = defender's LEFT as they face
