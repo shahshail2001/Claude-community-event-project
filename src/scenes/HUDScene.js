@@ -33,6 +33,7 @@ export default class HUDScene extends Phaser.Scene {
     this.scoreText = this.add.text(cx, CONFIG.SCORE_Y, '', bold(CONFIG.SCORE_SIZE)).setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD);
     this.dots = this.add.graphics().setDepth(CONFIG.DEPTH_HUD);
     this.tug = this.add.graphics().setDepth(CONFIG.DEPTH_HUD);
+    this.marker = this.add.graphics().setDepth(CONFIG.DEPTH_HUD);
     this.tagsText = this.add.text(cx, CONFIG.TAGS_Y, '', bold(CONFIG.TAGS_SIZE)).setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD);
     this.banner = this.add.text(cx, CONFIG.BANNER_Y, '', bold(CONFIG.BANNER_SIZE))
       .setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD).setStroke('#000000', 5);
@@ -48,6 +49,7 @@ export default class HUDScene extends Phaser.Scene {
     this.drawScore();
     this.drawRaidInfo();
     this.drawStruggle();
+    this.drawControlled();
     this.drawDebug();
   }
 
@@ -143,11 +145,9 @@ export default class HUDScene extends Phaser.Scene {
   drawBreath(time) {
     const g = this.breathBar;
     g.clear();
+    this.drawBubble(this.match.activeRaider?.());
     const raider = this.match.humanRaider?.();
-    if (!raider) {
-      this.bubble.setVisible(false);
-      return;
-    }
+    if (!raider) return;
 
     const { BREATH_BAR_W: w, BREATH_BAR_H: h, BREATH_COLORS: col } = CONFIG;
     const x = raider.x - w / 2;
@@ -162,14 +162,31 @@ export default class HUDScene extends Phaser.Scene {
     g.fillStyle(color, pulse);
     g.fillRect(x, y, w * b, h);
 
-    const showBubble = raider.chanting;
-    this.bubble.setVisible(showBubble);
-    if (showBubble) {
-      const shake = low ? CONFIG.BUBBLE_SHAKE_PX : 0;
-      this.bubble.setPosition(
-        raider.x + Phaser.Math.Between(-shake, shake),
-        raider.y - CONFIG.BUBBLE_OFFSET + Phaser.Math.Between(-shake, shake),
-      );
+  }
+
+  // "KABADDI KABADDI…" bubble while any raider chants in the enemy half; shakes when breath is low.
+  drawBubble(raider) {
+    const show = Boolean(raider?.chanting && raider.isInEnemyHalf());
+    this.bubble.setVisible(show);
+    if (!show) return;
+    const shake = raider.breath < CONFIG.BREATH_RED ? CONFIG.BUBBLE_SHAKE_PX : 0;
+    this.bubble.setPosition(
+      raider.x + Phaser.Math.Between(-shake, shake),
+      raider.y - CONFIG.BUBBLE_OFFSET + Phaser.Math.Between(-shake, shake),
+    );
+  }
+
+  // Ring around the human-controlled defender, line to the chain partner.
+  drawControlled() {
+    const g = this.marker;
+    g.clear();
+    const c = this.match.controlled;
+    if (!c || !this.match.activeRaider() || c.state === 'OUT') return;
+    g.lineStyle(CONFIG.MARKER_W, CONFIG.MARKER_COLOR, 1);
+    g.strokeCircle(c.x, c.y, CONFIG.MARKER_R);
+    if (c.chainPartner) {
+      g.lineStyle(CONFIG.MARKER_W, CONFIG.CHAIN_COLOR, 1);
+      g.lineBetween(c.x, c.y, c.chainPartner.x, c.chainPartner.y);
     }
   }
 }

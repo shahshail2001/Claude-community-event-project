@@ -21,6 +21,7 @@ export default class DefenderAI {
       if (d.stunMs > 0) { d.player.stop(); continue; }
       d.timerMs = Math.max(0, d.timerMs - ms);
       if (raid.state === RAID.STRUGGLE) { this.helpHold(d, raid); continue; }
+      if (d.followLeader) { this.follow(d); continue; }
       this.think(d, defenders, raid, ms);
       this.act(d, raid);
     }
@@ -127,6 +128,14 @@ export default class DefenderAI {
       default:
         d.player.stop();
     }
+  }
+
+  // Chain partner of the human defender: stays linked beside the leader (§8 CHAIN).
+  follow(d) {
+    const L = d.followLeader;
+    const side = Math.sign(d.y - L.y) || 1;
+    const t = d.clampSafe(L.x, L.y + side * (2 * CONFIG.PLAYER_RADIUS + CONFIG.CHAIN_SIDE_GAP));
+    d.moveToward(t.x, t.y, CONFIG.ATTACK_SPEED_MULT);
   }
 
   // During a struggle, free defenders nearby rush in and join the hold; the rest hold position.

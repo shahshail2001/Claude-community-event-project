@@ -6,6 +6,8 @@ import InputManager from '../systems/InputManager.js';
 import RaidManager, { RAID } from '../systems/RaidManager.js';
 import Defender, { DSTATE } from '../entities/Defender.js';
 import DefenderAI from '../systems/DefenderAI.js';
+import RaiderAI from '../systems/RaiderAI.js';
+import { otherSide } from '../config.js';
 import { applyRaid, isDoOrDie, OUTCOME } from '../systems/Rules.js';
 
 // The court + gameplay orchestration.
@@ -21,6 +23,11 @@ export default class MatchScene extends Phaser.Scene {
     this.teams = {};
     this.raidNo = 0;
     this.timeScale = 1; // < 1 during slow motion
+    this.gameMs = 0;    // scaled game time (for the PERFECT grab window)
+    this.controlled = null; // human-controlled Defender when the human team defends
+    this.idleMs = 0;
+    this.whiffMs = 0;
+    this.grabRangeSince = null;
     this.defenders = []; // Defender[] for the current raid
     this.difficulty = CONFIG.DIFFICULTY[CONFIG.DEV_DIFFICULTY];
   }
@@ -34,6 +41,7 @@ export default class MatchScene extends Phaser.Scene {
     this.input1 = new InputManager(this, 'solo');
     this.raid = new RaidManager(this);
     this.defenderAI = new DefenderAI(this.difficulty);
+    this.raiderAI = new RaiderAI(this.difficulty);
     this.startDevRaid();
 
     const key = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.BACKTICK);
@@ -50,7 +58,14 @@ export default class MatchScene extends Phaser.Scene {
 
   update(time, delta) {
     const dtS = (Math.min(delta, CONFIG.MAX_DT_MS) / 1000) * this.timeScale;
-    this.raid.update(dtS, this.input1.read());
+    this.gameMs += dtS * 1000;
+    const intent = this.input1.read();
+    let raidIntent = intent;
+    if (this.raid.raider && !this.isHumanRaid()) {
+      raidIntent = this.raiderAI.update(dtS, this.raid, this.defenders);
+      this.updateHumanDefence(dtS, intent);
+    }
+    this.raid.update(dtS, raidIntent);
     const inPlay = this.raid.isActive();
     const live = this.defenders.filter((d) => d.state !== DSTATE.OUT);
     this.defenderAI.update(dtS, live, this.raid, inPlay);
@@ -61,9 +76,22 @@ export default class MatchScene extends Phaser.Scene {
     for (const t of Object.values(this.teams)) for (const p of t.players) p.syncView();
   }
 
-  // Read by HUDScene: the raider whose breath bar is shown.
-  humanRaider() {
+  // Read by HUDScene: the raider on court (null between raids).
+  activeRaider() {
     return this.raid.state && this.raid.state !== RAID.RESOLVE ? this.raid.raider : null;
+  }
+
+  // Read by HUDScene: the breath bar is only shown for a human raider (§13).
+  humanRaider() {
+    return this.isHumanRaid() ? this.activeRaider() : null;
+  }
+
+  isHuman(teamState) {
+    return teamState?.team.id === this.humanTeamId;
+  }
+
+  isHumanRaid() {
+    return Boolean(this.raid.opts) && this.isHuman(this.raid.opts.raidingTeam);
   }
 
   teamOnSide(side) {
@@ -91,6 +119,7 @@ export default class MatchScene extends Phaser.Scene {
       const players = team.players.map((entry) => new Player(this, entry, team));
       this.teams[team.id] = { team, players, side, score: 0, outQueue: [], emptyStreak: 0 };
     }
+    this.humanTeamId = this.teamOnSide(CONFIG.DEV_HUMAN_SIDE).team.id;
     this.placeTeams();
   }
 
@@ -105,14 +134,16 @@ export default class MatchScene extends Phaser.Scene {
     return homes;
   }
 
-  // TEMPORARY: the human's team raids every time until the match flow (Step 9).
+  // TEMPORARY until the match flow (Step 9): teams simply alternate, human team first.
   startDevRaid() {
     this.raidNo += 1;
-    const raidingSide = CONFIG.DEV_DEFENDING_SIDE === 'left' ? 'right' : 'left';
-    const raiding = this.teamOnSide(raidingSide);
-    const defending = this.teamOnSide(CONFIG.DEV_DEFENDING_SIDE);
+    const human = this.teams[this.humanTeamId];
+    const ai = this.teamOnSide(otherSide(human.side));
+    const [raiding, defending] = this.raidNo % 2 === 1 ? [human, ai] : [ai, human];
     const available = this.onCourt(raiding);
-    const player = available[CONFIG.DEV_RAIDER_INDEX % available.length];
+    const player = this.isHuman(raiding)
+      ? available[CONFIG.DEV_RAIDER_INDEX % available.length]
+      : available.slice().sort((a, b) => b.stats.raidSkill - a.stats.raidSkill)[0];
     this.beginRaid(raiding, defending, player);
   }
 
@@ -136,6 +167,117 @@ export default class MatchScene extends Phaser.Scene {
       onEscape: (done) => this.midlineSlowMo(done),
       onResolve: (result) => this.onRaidResolved(result),
     });
+    if (!this.isHuman(raiding)) this.raiderAI.reset(this.raid);
+    this.setControlled(this.isHuman(defending) ? this.nearestDefender() : null);
+  }
+
+  // ── Human defending (§8) ───────────────────────────────
+
+  freeDefenders() {
+    return this.defenders.filter((d) => d.state !== DSTATE.OUT && d.state !== DSTATE.HOLDING);
+  }
+
+  nearestDefender() {
+    const r = this.raid.raider;
+    const free = this.freeDefenders();
+    if (!r) return free[0] ?? null;
+    return free.sort((a, b) => a.player.distanceTo(r.player) - b.player.distanceTo(r.player))[0] ?? null;
+  }
+
+  setControlled(d) {
+    if (this.controlled === d) return;
+    if (this.controlled) {
+      this.unlinkChain();
+      this.controlled.humanControlled = false;
+      if (this.controlled.state === DSTATE.HUMAN) this.controlled.state = DSTATE.HOLD;
+    }
+    this.controlled = d;
+    this.grabRangeSince = null;
+    this.idleMs = 0;
+    if (d) { d.humanControlled = true; d.state = DSTATE.HUMAN; }
+  }
+
+  unlinkChain() {
+    const c = this.controlled;
+    if (!c?.chainPartner) return;
+    const p = c.chainPartner;
+    p.followLeader = null;
+    p.chainPartner = null;
+    if (p.state === DSTATE.CHAIN) p.state = DSTATE.HOLD;
+    c.chainPartner = null;
+  }
+
+  updateHumanDefence(dtS, intent) {
+    const raid = this.raid;
+    const ms = dtS * 1000;
+    this.whiffMs = Math.max(0, this.whiffMs - ms);
+    if (!raid.isActive()) { this.controlled?.player.stop(); return; }
+
+    // Switching: Q/TAB cycles; AUTO_SWITCH picks the nearest when needed (§8).
+    const c0 = this.controlled;
+    const invalid = !c0 || c0.state === DSTATE.OUT || (c0.state === DSTATE.HOLDING && raid.state !== RAID.STRUGGLE);
+    const moving = intent.mx !== 0 || intent.my !== 0;
+    this.idleMs = moving ? 0 : this.idleMs + ms;
+    if (intent.switch) {
+      const free = this.freeDefenders();
+      const i = free.indexOf(c0);
+      this.setControlled(free[(i + 1) % free.length] ?? null);
+    } else if (invalid || (this.settingAutoSwitch() && this.idleMs >= CONFIG.AUTO_SWITCH_IDLE_MS
+      && raid.state === RAID.IN_RAID && c0?.state === DSTATE.HUMAN && !c0.chainPartner)) {
+      const n = this.nearestDefender();
+      if (n && n !== c0) this.setControlled(n);
+      this.idleMs = 0;
+    }
+    const c = this.controlled;
+    if (!c) return;
+
+    if (raid.state === RAID.STRUGGLE) {
+      // Mash the key pointing AWAY from the midline (= toward the own end line).
+      raid.holdTaps += intent.taps[c.side] ?? 0;
+      if (c.state !== DSTATE.HOLDING) {
+        c.moveDir(intent.mx, intent.my);
+        if (intent.grab && c.player.gapTo(raid.raider.player) <= CONFIG.GRAB_RANGE) raid.joinStruggle(c);
+      }
+      return;
+    }
+
+    c.moveDir(intent.mx, intent.my);
+
+    // PERFECT window: J within PERFECT_WINDOW_MS of the raider coming into grab range.
+    const inRange = Boolean(raid.raider) && c.player.gapTo(raid.raider.player) <= CONFIG.GRAB_RANGE;
+    if (inRange && this.grabRangeSince === null) this.grabRangeSince = this.gameMs;
+    if (!inRange) this.grabRangeSince = null;
+
+    if (intent.grab && this.whiffMs === 0) {
+      if (inRange && raid.state === RAID.IN_RAID) {
+        const perfect = this.gameMs - this.grabRangeSince <= CONFIG.PERFECT_WINDOW_MS;
+        if (raid.grab(c, { perfect }) && perfect) this.flashText('PERFECT!');
+      } else {
+        this.whiffMs = CONFIG.GRAB_WHIFF_MS;
+      }
+    }
+
+    // K: nearest free teammate links hands and follows (press again to let go).
+    if (intent.chain) {
+      if (c.chainPartner) this.unlinkChain();
+      else {
+        const p = this.freeDefenders().filter((d) => d !== c)
+          .sort((a, b) => a.player.distanceTo(c.player) - b.player.distanceTo(c.player))[0];
+        if (p) { c.chainPartner = p; p.chainPartner = c; p.followLeader = c; p.state = DSTATE.CHAIN; }
+      }
+    }
+  }
+
+  settingAutoSwitch() {
+    return this.registry.get('autoSwitch') ?? CONFIG.AUTO_SWITCH;
+  }
+
+  flashText(text) {
+    const t = this.add.text(this.controlled.x, this.controlled.y - CONFIG.MARKER_R * 2, text, {
+      fontFamily: 'Arial', fontStyle: 'bold', fontSize: CONFIG.PERFECT_TEXT_SIZE, color: CONFIG.PERFECT_TEXT_COLOR,
+    }).setOrigin(0.5).setStroke('#000000', 5).setDepth(CONFIG.DEPTH.DEBUG);
+    this.tweens.add({ targets: t, y: t.y - CONFIG.FLOAT_TEXT_RISE, alpha: 0, duration: CONFIG.PERFECT_TEXT_MS,
+      onComplete: () => t.destroy() });
   }
 
   // §9: 0.5 s slow motion + "MIDLINE!" when the raider drags the holders to the midline.
@@ -195,12 +337,15 @@ export default class MatchScene extends Phaser.Scene {
     this.scene.launch('RaidResultScene', { ...popup, onClose: () => this.startDevRaid() });
   }
 
-  // Popup text (§12.7). Tone is from the raiding team's point of view for now.
+  // Popup text (§12.7). Tone (green/red) is from the human team's point of view.
   describeRaid(result, res) {
     const s = res.score;
     const raidPts = res.points[result.raidingTeamId];
     const defPts = res.points[result.defendingTeamId];
-    const tone = raidPts > defPts ? 'good' : defPts > raidPts ? 'bad' : 'neutral';
+    const humanRaiding = result.raidingTeamId === this.humanTeamId;
+    const mine = humanRaiding ? raidPts : defPts;
+    const theirs = humanRaiding ? defPts : raidPts;
+    const tone = mine > theirs ? 'good' : theirs > mine ? 'bad' : 'neutral';
     const parts = [];
     if (s.touchPoints) parts.push(`${s.touchPoints} touch point${s.touchPoints > 1 ? 's' : ''}`);
     if (s.foulPoints) parts.push(`${s.foulPoints} defender${s.foulPoints > 1 ? 's' : ''} stepped out`);

@@ -174,6 +174,34 @@ export const CONFIG = {
   TUG_W: 120, TUG_H: 12, TUG_DY: 46,     // tug meter bar, drawn above the struggle
   TUG_COLORS: { back: 0x000000, raid: 0x7CFC8A, hold: 0xff6b5b, mark: 0xffffff },
   MIDLINE_TEXT_SIZE: '64px', MIDLINE_TEXT_COLOR: '#FFE066',
+
+  // ── Raider AI (Step 8, §10) ──
+  AI_APPROACH_D: 3.4,         // m past the midline where the AI raider settles to probe (just short of baulk)
+  AI_PROBE_MS: [700, 1500],   // random probe time
+  AI_PROBE_AMP: 1.6,          // m of sideways movement while probing
+  AI_FEINT_CHANCE: 0.5,
+  AI_FEINT_MS: 380,
+  AI_FEINT_OFFSET: 1.4,       // m sideways fake
+  AI_STRIKE_MAX_MS: 1400,
+  AI_LUNGE_GAP: 38,           // px gap at which the AI lunges at its target
+  AI_RETREAT_BREATH_DOD: 0.2, // do-or-die: braver
+  AI_DANGER_GAP: 60,          // px: 2+ defenders this close → retreat
+  AI_DANGER_COUNT: 2,
+  AI_CLOCK_MARGIN_S: 2.5,     // retreat when the raid clock is this close to the time needed to get back
+  AI_BONUS_CHANCE: 0.45,      // chance to try the bonus when it is open
+  AI_BONUS_SAFE_GAP: 110,     // px: no defender this close to the bonus spot
+  AI_BONUS_OVERSTEP: 0.45,    // m past the bonus line
+  AI_PULL_TPS: 7,             // struggle taps/s at strength 10, medium (× strength factor × difficulty)
+  AI_TARGET_W: { isolation: 1.0, tired: 0.8, corner: 0.6, outOfPos: 0.7, near: 0.3, cornerDoD: 1.2 },
+  AI_ARRIVE_M: 0.3, AI_PROBE_PERIOD_MS: 300, AI_BREATH_MARGIN: 0.05, AI_STEER_DEADZONE: 8,
+
+  // ── Human defending (Step 8, §8) ──
+  DEV_HUMAN_SIDE: 'left',     // TEMPORARY until Step 9: the human's team
+  AUTO_SWITCH_IDLE_MS: 600,   // with AUTO_SWITCH: no movement input this long → nearest defender
+  GRAB_WHIFF_MS: 400,         // J out of range: can't grab again for this long
+  CHAIN_SIDE_GAP: 36,         // px: chain partner stands this far beside you
+  MARKER_COLOR: 0xffffff, MARKER_W: 3, MARKER_R: 24, CHAIN_COLOR: 0xffe066,
+  PERFECT_TEXT_COLOR: '#7CFC8A', PERFECT_TEXT_SIZE: '28px', PERFECT_TEXT_MS: 700, FLOAT_TEXT_RISE: 30,
   POPUP_COLORS: { good: '#7CFC8A', bad: '#FF6B5B', neutral: '#FFE066' },
 
   // Formation slots (CLAUDE.md §10). Each slot, in metres, from the DEFENDERS' point of view:
