@@ -40,4 +40,7 @@ const config = {
   ],
 };
 
-new Phaser.Game(config);
+const game = new Phaser.Game(config);
+
+// Dev-only hook for automated browser checks (stripped from production builds).
+if (import.meta.env.DEV) window.__game = game;

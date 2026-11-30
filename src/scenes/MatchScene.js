@@ -2,8 +2,10 @@ import * as Phaser from 'phaser';
 import { CONFIG, courtGeometry, slotToPx } from '../config.js';
 import { getTeam } from '../data/teams.js';
 import Player from '../entities/Player.js';
+import Raider from '../entities/Raider.js';
+import InputManager from '../systems/InputManager.js';
 
-// The court + (later) gameplay. Step 1: court + debug labels. Step 2: both teams placed.
+// The court + gameplay orchestration.
 export default class MatchScene extends Phaser.Scene {
   constructor() {
     super('MatchScene');
@@ -12,7 +14,8 @@ export default class MatchScene extends Phaser.Scene {
   init() {
     this.debugOn = CONFIG.DEBUG_START_ON;
     this.debugLabels = [];
-    this.teams = {};   // keyed by court side: { left: { team, players }, right: {...} }
+    this.teams = {};    // keyed by team id: { team, players, side }
+    this.raider = null; // the active Raider (human-controlled for now)
   }
 
   create() {
@@ -21,20 +24,97 @@ export default class MatchScene extends Phaser.Scene {
     this.createDebugLabels();
     this.createTeams();
 
+    this.input1 = new InputManager(this, 'solo');
+    this.startDevRaid();
+
     const key = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.BACKTICK);
     key.on('down', () => this.setDebug(!this.debugOn));
     this.setDebug(this.debugOn);
+
+    this.events.on('postupdate', this.syncViews, this);
+    this.scene.launch('HUDScene', { match: this });
+    this.events.once('shutdown', () => {
+      this.events.off('postupdate', this.syncViews, this);
+      this.scene.stop('HUDScene');
+    });
   }
+
+  update(time, delta) {
+    const dtS = Math.min(delta, CONFIG.MAX_DT_MS) / 1000;
+    if (this.raider) this.raider.update(dtS, this.input1.read());
+  }
+
+  syncViews() {
+    for (const t of Object.values(this.teams)) for (const p of t.players) p.syncView();
+  }
+
+  // Read by HUDScene: the raider whose breath bar is shown.
+  humanRaider() {
+    return this.raider;
+  }
+
+  teamOnSide(side) {
+    return Object.values(this.teams).find((t) => t.side === side);
+  }
+
+  // ── Setup ──────────────────────────────────────────────
+
+  // TEMPORARY team/side choice from config until Step 9 (Team Select / Toss).
+  createTeams() {
+    for (const side of ['left', 'right']) {
+      const team = getTeam(side === 'left' ? CONFIG.DEV_TEAM_LEFT : CONFIG.DEV_TEAM_RIGHT);
+      const players = team.players.map((entry) => new Player(this, entry, team));
+      this.teams[team.id] = { team, players, side };
+    }
+    this.placeTeams();
+  }
+
+  placeTeams() {
+    const defending = CONFIG.DEV_DEFENDING_SIDE;
+    for (const t of Object.values(this.teams)) {
+      const slots = t.side === defending ? CONFIG.FORMATIONS[CONFIG.DEV_FORMATION] : CONFIG.WAITING_SLOTS;
+      this.placeInSlots(t.players.filter((p) => !p.isOut), slots, t.side);
+    }
+  }
+
+  // TEMPORARY: the human raids every time until the raid flow exists (Step 4+).
+  startDevRaid() {
+    const raiding = this.teamOnSide(CONFIG.DEV_DEFENDING_SIDE === 'left' ? 'right' : 'left');
+    const player = raiding.players[CONFIG.DEV_RAIDER_INDEX];
+    const dir = raiding.side === 'left' ? -1 : 1;
+    player.setPosition(this.court.midX + dir * CONFIG.RAIDER_START_D * CONFIG.PX_PER_M,
+      this.court.top + this.court.height / 2);
+    this.raider = new Raider(player, raiding.side);
+  }
+
+  // Works for any number of players (1–7). Uses the slots in SLOT_PRIORITY order, so a short-handed
+  // team keeps its corners and centre filled. Role matches are placed first; leftover slots take
+  // whoever is left.
+  placeInSlots(players, slots, side) {
+    const chosen = CONFIG.SLOT_PRIORITY.slice(0, players.length).map((i) => slots[i]);
+    const free = [...players];
+    const pending = [];
+    for (const slot of chosen) {
+      const i = free.findIndex((pl) => pl.role === slot.role);
+      if (i === -1) { pending.push(slot); continue; }
+      const { x, y } = slotToPx(slot, side);
+      free.splice(i, 1)[0].setPosition(x, y);
+    }
+    for (const slot of pending) {
+      const { x, y } = slotToPx(slot, side);
+      free.shift().setPosition(x, y);
+    }
+  }
+
+  // ── Court drawing (Step 1) ─────────────────────────────
 
   drawCourt() {
     const c = this.court;
     const g = this.add.graphics().setDepth(CONFIG.DEPTH.COURT);
 
-    // Ground
     g.fillStyle(CONFIG.COURT_COLOR, 1);
     g.fillRect(c.left, c.top, c.width, c.height);
 
-    // Out boxes
     for (const box of Object.values(c.outBox)) {
       g.fillStyle(CONFIG.OUTBOX_COLOR, 1);
       g.fillRect(box.x, box.y, box.w, box.h);
@@ -42,13 +122,11 @@ export default class MatchScene extends Phaser.Scene {
       g.strokeRect(box.x, box.y, box.w, box.h);
     }
 
-    // Baulk + bonus lines (thinner), both halves
     g.lineStyle(CONFIG.THIN_LINE_WIDTH, CONFIG.LINE_COLOR, 1);
     for (const x of [c.baulk.left, c.baulk.right, c.bonus.left, c.bonus.right]) {
       g.lineBetween(x, c.top, x, c.bottom);
     }
 
-    // Midline + boundary (end lines and side lines)
     g.lineStyle(CONFIG.LINE_WIDTH, CONFIG.LINE_COLOR, 1);
     g.lineBetween(c.midX, c.top, c.midX, c.bottom);
     g.strokeRect(c.left, c.top, c.width, c.height);
@@ -59,7 +137,6 @@ export default class MatchScene extends Phaser.Scene {
     const half = CONFIG.COURT_W_M / 2;
     const y = c.top + CONFIG.DEBUG_LABEL_INSET;
 
-    // Vertical lines, labelled inside the court near the top side line.
     // One row per line type (end / bonus / baulk) so labels never overlap.
     const lines = [
       { x: c.left, text: `End line ${half} m`, ox: 0, row: 0 },
@@ -74,11 +151,9 @@ export default class MatchScene extends Phaser.Scene {
       this.addLabel(l.x, y + l.row * CONFIG.DEBUG_LABEL_ROW_GAP, l.text, l.ox, 0);
     }
 
-    // Side lines + court size
     this.addLabel(c.midX, c.top - CONFIG.DEBUG_LABEL_OFFSET, `Side line · court ${CONFIG.COURT_W_M} × ${CONFIG.COURT_H_M} m`, 0.5, 1);
     this.addLabel(c.midX, c.bottom + CONFIG.DEBUG_LABEL_OFFSET, 'Side line', 0.5, 0);
 
-    // Out boxes
     for (const [side, box] of Object.entries(c.outBox)) {
       this.addLabel(box.x + box.w / 2, box.y - CONFIG.DEBUG_LABEL_OFFSET, `Out box (${side})`, 0.5, 1);
     }
@@ -98,30 +173,5 @@ export default class MatchScene extends Phaser.Scene {
   setDebug(on) {
     this.debugOn = on;
     for (const label of this.debugLabels) label.setVisible(on);
-  }
-
-  // TEMPORARY team/side choice from config until Step 9 (Team Select / Toss).
-  createTeams() {
-    const defending = CONFIG.DEV_DEFENDING_SIDE;
-    for (const side of ['left', 'right']) {
-      const team = getTeam(side === 'left' ? CONFIG.DEV_TEAM_LEFT : CONFIG.DEV_TEAM_RIGHT);
-      const players = team.players.map((entry) => new Player(this, entry, team));
-      const slots = side === defending
-        ? CONFIG.FORMATIONS[CONFIG.DEV_FORMATION]
-        : CONFIG.WAITING_SLOTS;
-      this.placeInSlots(players, slots, side);
-      this.teams[side] = { team, players };
-    }
-  }
-
-  // Each slot takes the first not-yet-placed player whose role matches the slot's role.
-  placeInSlots(players, slots, side) {
-    const free = [...players];
-    for (const slot of slots) {
-      const i = free.findIndex((pl) => pl.role === slot.role);
-      if (i === -1) throw new Error(`No free ${slot.role} for slot`);
-      const { x, y } = slotToPx(slot, side);
-      free.splice(i, 1)[0].setPosition(x, y);
-    }
   }
 }

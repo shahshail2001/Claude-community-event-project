@@ -74,6 +74,26 @@ export const CONFIG = {
   DEV_TEAM_RIGHT: 'narmada',
   DEV_DEFENDING_SIDE: 'right',
   DEV_FORMATION: 'standard',
+  DEV_RAIDER_INDEX: 0,        // TEMPORARY: which raiding-team player the human controls
+
+  // ── Movement & stats (Step 3) ──
+  MAX_DT_MS: 50,              // clamp long frames so a tab switch can't teleport anyone
+  STAT_FACTOR_MIN: 0.55,      // a stat of 0 → 55 % effect, stat 10 → 100 % (linear between)
+  STAMINA_SPEED_MIN: 0.8,     // §11: speed/breath multiplier = 0.8 + 0.2 * stamina/100
+  RAIDER_START_D: 1.0,        // m behind own side of the midline where the raider starts
+  CHANT_GRACE_MS: 150,        // releasing SPACE for less than this does not count as a lost chant
+
+  // HUD — breath bar + chant bubble (Step 3)
+  DEPTH_HUD: 200,
+  BREATH_BAR_W: 46, BREATH_BAR_H: 6, BREATH_BAR_OFFSET: 30,   // px above the raider's centre
+  BREATH_YELLOW: 0.5, BREATH_RED: 0.25,                     // fractions where the colour changes
+  BREATH_PULSE_HZ: 4, BREATH_PULSE_MIN: 0.55,   // alpha range of the low-breath pulse
+  BREATH_COLORS: { green: 0x4cd964, yellow: 0xffcc00, red: 0xff3b30, back: 0x000000 },
+  BUBBLE_TEXT: 'KABADDI KABADDI KABADDI…',
+  BUBBLE_OFFSET: 52,          // px above the raider's centre
+  BUBBLE_FONT_SIZE: '15px',
+  BUBBLE_SHAKE_PX: 3,         // jitter when breath is low
+  BUBBLE_COLOR: '#1a1008', BUBBLE_BG: '#fff8e1', BUBBLE_PAD: { x: 6, y: 3 },
 
   // Formation slots (CLAUDE.md §10). Each slot, in metres, from the DEFENDERS' point of view:
   //   d   = depth behind the midline (0 = midline, 6.5 = end line)
@@ -138,6 +158,10 @@ export const CONFIG = {
     ],
   },
 
+  // Which formation slots to keep, in order, when fewer than 7 players are on court
+  // (cover in the centre, then corners, then ins, then covers).
+  SLOT_PRIORITY: [3, 0, 6, 1, 5, 2, 4],
+
   // Raiding team waits in a line in its own half (same slot format as formations)
   WAITING_SLOTS: [
     { d: 5.5, lat: -3.6, role: 'corner' },
@@ -187,4 +211,39 @@ export function slotToPx(slot, side, c = CONFIG, geo = courtGeometry(c)) {
   const cy = geo.top + geo.height / 2;
   if (side === 'left') return { x: geo.midX - slot.d * m, y: cy + slot.lat * m };
   return { x: geo.midX + slot.d * m, y: cy - slot.lat * m };
+}
+
+// ── Pure court tests (shared by rules, AI and raid logic) ──
+// A player is "in" a half by the position of their centre.
+export function sideOfX(x, geo = courtGeometry()) {
+  return x < geo.midX ? 'left' : 'right';
+}
+
+export function otherSide(side) {
+  return side === 'left' ? 'right' : 'left';
+}
+
+// Outside the boundary once the centre passes a side line or end line.
+export function isOutOfBounds(x, y, geo = courtGeometry()) {
+  return x < geo.left || x > geo.right || y < geo.top || y > geo.bottom;
+}
+
+// True when the whole body (centre ± radius) is beyond the bonus line of `defendingSide`.
+export function isFullyPastBonus(x, radius, defendingSide, geo = courtGeometry()) {
+  return defendingSide === 'right' ? x - radius > geo.bonus.right : x + radius < geo.bonus.left;
+}
+
+// True when the centre is past the baulk line of `defendingSide` (deeper than the baulk line).
+export function isPastBaulk(x, defendingSide, geo = courtGeometry()) {
+  return defendingSide === 'right' ? x > geo.baulk.right : x < geo.baulk.left;
+}
+
+// Linear stat scaling: stat 0 → STAT_FACTOR_MIN, stat 10 → 1.
+export function statFactor(stat, c = CONFIG) {
+  return c.STAT_FACTOR_MIN + (1 - c.STAT_FACTOR_MIN) * (stat / 10);
+}
+
+// §11: 0.8 + 0.2 * stamina/100 (used for speed and breath duration).
+export function staminaFactor(stamina, c = CONFIG) {
+  return c.STAMINA_SPEED_MIN + (1 - c.STAMINA_SPEED_MIN) * (stamina / c.STAMINA_MAX);
 }
