@@ -12,6 +12,7 @@ import HumanDefence from '../systems/HumanDefence.js';
 import { pickRaider, pickFormation, nextInRotation } from '../systems/TeamAI.js';
 import { applyRaid, isDoOrDie, OUTCOME } from '../systems/Rules.js';
 import Stats from '../systems/Stats.js';
+import Audio from '../systems/Audio.js';
 import CourtView from './CourtView.js';
 import RaiderSelectPanel from '../ui/RaiderSelectPanel.js';
 
@@ -79,8 +80,12 @@ export default class MatchScene extends Phaser.Scene {
       raidIntent = this.raiderAI.update(dtS, this.raid, this.defenders);
       this.humanDefence.update(dtS, intent);
     }
+    const before = this.raid.state;
     this.raid.update(dtS, raidIntent);
+    if (before === RAID.READY && this.raid.state === RAID.APPROACH) Audio.whistle();
     if (this.raid.isActive()) this.manager.tick(dtS);
+    const r = this.raid.raider;
+    if (this.raid.isActive() && r.chanting && r.isInEnemyHalf()) Audio.chant(dtS * 1000, r.breath);
 
     const live = this.defenders.filter((d) => d.state !== DSTATE.OUT);
     this.defenderAI.update(dtS, live, this.raid, this.raid.isActive());
@@ -211,6 +216,7 @@ export default class MatchScene extends Phaser.Scene {
       isDoOrDie: isDoOrDie(raiding.emptyStreak),
       onTag: fade, onFoul: foul,
       onEscape: (done) => this.midlineSlowMo(done),
+      onStruggleStart: () => Audio.thud(),
       onResolve: (result) => this.onRaidResolved(result),
     });
     if (!this.isHuman(raiding)) this.raiderAI.reset(this.raid);
@@ -286,6 +292,10 @@ export default class MatchScene extends Phaser.Scene {
     this.events.emit('raid-resolved', result, res);
     this.layoutOutBoxes(true);
     this.walkBackRevived(wasOut);
+    Audio.whistle();
+    if (res.allOut.length) Audio.dhol();
+    else if (result.outcome === OUTCOME.TACKLED || res.score.raiderOut) Audio.groan();
+    else if (res.score.raidTotal > 0) Audio.roar();
     const popup = this.describeRaid(result, res);
     this.scene.launch('RaidResultScene', { ...popup, onClose: () => this.afterRaid(res) });
   }

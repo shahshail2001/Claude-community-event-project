@@ -232,6 +232,18 @@ export const CONFIG = {
   BIG_RAID_POINTS: 3,         // a raid worth this many points is a "key moment"
   TIPS: { gap: 14, lineH: 26, font: '17px', width: 900 },
   REPORT: { gap: 8, headFont: '22px', bodyFont: '15px', width: 1000, lineSpacing: 3, bodyDy: 30 },
+
+  // ── Audio (Step 15) — all generated with WebAudio, no files ──
+  AUDIO: {
+    chantSlowMs: 340, chantFastMs: 130,   // beep interval at full breath → no breath
+    chantLowHz: 440, chantHighHz: 820,    // pitch at full breath → no breath
+    chantBeepMs: 70, chantVol: 0.18,
+    whistleHz: 2300, whistleMs: 420, whistleVol: 0.22, whistleWobbleHz: 28, whistleWobble: 120,
+    thudHz: 140, thudEndHz: 45, thudMs: 220, thudVol: 0.7, thudNoiseHz: 300,
+    roarMs: 1300, roarVol: 0.35, roarHz: 900,
+    groanMs: 1000, groanVol: 0.3, groanStartHz: 520, groanEndHz: 220,
+    dholHz: 95, dholEndHz: 50, dholMs: 380, dholVol: 0.9, dholHits: [0, 160, 320],
+  },
   STATS_TABLE: { y: 212, rowH: 21, labelX: 470, colA: 720, colB: 860, font: '16px', topY: 560 },
   VOLUME_STEPS: [0.25, 0.5, 0.7, 1],
   STAMINA_BAR_H: 8,

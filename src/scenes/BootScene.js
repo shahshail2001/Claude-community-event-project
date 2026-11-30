@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { CONFIG } from '../config.js';
 import { title, loadSettings } from '../ui/ui.js';
+import Audio from '../systems/Audio.js';
 
 // Loading bar (no asset files: everything is drawn or generated), then the menu.
 export default class BootScene extends Phaser.Scene {
@@ -10,6 +11,7 @@ export default class BootScene extends Phaser.Scene {
 
   create() {
     loadSettings(this.registry);
+    Audio.bind(this.game);
     const cx = CONFIG.GAME_W / 2;
     const cy = CONFIG.GAME_H / 2;
     const L = CONFIG.LAYOUT;
