@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 import ButtonList from '../ui/ButtonList.js';
 import { title, text } from '../ui/ui.js';
 import { drawStatsTable } from '../ui/StatsTable.js';
+import { halfTimeTips } from '../systems/Coach.js';
 
 // Half time (§12.8). data: { teams: [{ name, short, score, color }], onContinue }
 export default class HalfTimeScene extends Phaser.Scene {
@@ -25,8 +26,15 @@ export default class HalfTimeScene extends Phaser.Scene {
     }], { x: cx, y: F.buttonsY });
   }
 
-  // First-half stats (Step 10); coach tips are added in Step 14.
-  body(data) {
-    this.tableBottom = drawStatsTable(this, data.stats.halves[1], data.teams, data.stats.top);
+  // First-half stats (Step 10) + 3 coach tips picked from them (Step 14, offline).
+  body(data, cx) {
+    const T = CONFIG.TIPS;
+    let y = drawStatsTable(this, data.stats.halves[1], data.teams, data.stats.top) + T.gap;
+    const ai = data.teams.find((t) => t.id !== data.humanTeamId).id;
+    text(this, cx, y, 'COACH TIPS', CONFIG.UI.bodyFont, CONFIG.UI.accent, true);
+    for (const tip of halfTimeTips(data.stats, data.humanTeamId, ai)) {
+      y += T.lineH;
+      text(this, cx, y, `• ${tip}`, T.font, CONFIG.UI.text).setWordWrapWidth(T.width);
+    }
   }
 }

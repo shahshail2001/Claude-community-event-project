@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 import ButtonList from '../ui/ButtonList.js';
 import { title, text } from '../ui/ui.js';
 import { drawStatsTable } from '../ui/StatsTable.js';
+import { matchReport } from '../systems/Coach.js';
 
 // Full time (§12.9). data: { teams: [{ id, name, short, score, color }], winnerId, humanTeamId, setup, golden }
 export default class FullTimeScene extends Phaser.Scene {
@@ -28,8 +29,15 @@ export default class FullTimeScene extends Phaser.Scene {
     ], { x: cx, y: F.buttonsY, horizontal: true });
   }
 
-  // Full-match stats (Step 10); the match report is added in Step 14.
-  body(data) {
-    this.tableBottom = drawStatsTable(this, data.stats.teams, data.teams, data.stats.top);
+  // Full-match stats (Step 10) + a template-filled match report (Step 14, offline).
+  body(data, cx) {
+    const R = CONFIG.REPORT;
+    const y = drawStatsTable(this, data.stats.teams, data.teams, data.stats.top) + R.gap;
+    const rep = matchReport(data.stats, data.teams, data.winnerId, data.golden);
+    text(this, cx, y, rep.headline, R.headFont, CONFIG.UI.accent, true).setOrigin(0.5, 0);
+    this.add.text(cx, y + R.bodyDy, rep.body, {
+      fontFamily: CONFIG.FONT, fontSize: R.bodyFont, color: CONFIG.UI.text, align: 'center',
+      wordWrap: { width: R.width }, lineSpacing: R.lineSpacing,
+    }).setOrigin(0.5, 0);
   }
 }
