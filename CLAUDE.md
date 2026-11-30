@@ -70,7 +70,18 @@ kabaddi/
 │   │   ├── TeamAI.js         ← picks AI raider + formation (rule-based)
 │   │   ├── InputManager.js   ← keyboard + mobile touch controls
 │   │   ├── Stats.js          ← per-match stats for both teams/players
-│   │   └── Audio.js          ← WebAudio sound effects
+│   │   ├── Audio.js          ← WebAudio sound effects
+│   │   ├── HumanDefence.js   ← human defending controls (switch, grab, chain, mash)
+│   │   ├── TouchControls.js  ← on-screen joystick + buttons (touch devices)
+│   │   └── Coach.js          ← offline half-time tips + match report
+│   ├── scenes/CourtView.js   ← court drawing + ` debug labels (helper, not a scene)
+│   └── ui/
+│       ├── ButtonList.js     ← keyboard/mouse button list for menus
+│       ├── RaiderSelectPanel.js
+│       ├── StatsTable.js
+│       ├── Art.js            ← generated SVG players + canvas textures + court art
+│       └── ui.js             ← text/panel helpers + settings storage
+├── tests/                    ← `npm test`: Node unit checks for rules, struggle, match flow, stats, coach
 ```
 
 ---

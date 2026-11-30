@@ -151,6 +151,7 @@ export const CONFIG = {
   GRAB_MIN: 0.15, GRAB_MAX: 0.9,
   GRAB_FAIL_STUN_MS: 700,     // a defender who misses is stuck (and usually tagged)
   AGGRESSION_BASE: 0.5,       // aggression = (base + tackleSkill/20) × difficulty
+  REACTION_AGILITY_PIVOT: 5,  // agility at which the reaction delay is exactly the difficulty's value
   REACTION_AGILITY: 0.03,     // each agility point above 5 shaves 3 % off the reaction delay
   ARRIVE_PX: 2, ARRIVE_EASE: 8,   // AI movers stop within 2 px and slow down over the last few px
 
@@ -188,6 +189,7 @@ export const CONFIG = {
   AI_BONUS_OVERSTEP: 0.45,    // m past the bonus line
   AI_PULL_TPS: 7,             // struggle taps/s at strength 10, medium (× strength factor × difficulty)
   AI_TARGET_W: { isolation: 1.0, tired: 0.8, corner: 0.6, outOfPos: 0.7, near: 0.3, cornerDoD: 1.2 },
+  AI_ISOLATION_DEFAULT_M: 3, // a lone defender counts as this isolated (m)
   AI_ARRIVE_M: 0.3, AI_PROBE_PERIOD_MS: 300, AI_BREATH_MARGIN: 0.05, AI_STEER_DEADZONE: 8,
 
   // ── Human defending (Step 8, §8) ──
@@ -265,7 +267,8 @@ export const CONFIG = {
     rangoliColors: [0xe8336d, 0xffc93c, 0xff7b25, 0x1fb5a3, 0xffffff], rangoliR: 16, rangoliPetals: 8, rangoliInset: 22,
     skin: '#9a6338', hair: '#20140c', headband: '#ffffff', armColor: '#8a5530',
     spriteSize: 48,                  // px texture size for a player (body radius = PLAYER_RADIUS)
-    turnRate: 12,                    // how fast a sprite turns toward its movement (per second)
+    turnRate: 12, turnMinSpeed: 20,   // px/s: slower than this and the sprite keeps its facing
+                       // how fast a sprite turns toward its movement (per second)
     glowColor: 0xfff2a8, glowR: 30, glowAlpha: 0.75, glowPulseHz: 2, glowPulse: 0.12,
     arrowColor: 0xffffff, arrowW: 14, arrowH: 12, arrowDy: 30,
     labelStroke: '#000000', labelStrokeW: 3,

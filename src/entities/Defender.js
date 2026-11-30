@@ -22,7 +22,7 @@ export default class Defender {
     // Personality (§10): from stats + difficulty
     const s = player.stats;
     this.aggression = (CONFIG.AGGRESSION_BASE + s.tackleSkill / 20) * difficulty.aggression;
-    this.reactionDelayMs = difficulty.reactionMs * (1 - CONFIG.REACTION_AGILITY * (s.agility - 5));
+    this.reactionDelayMs = difficulty.reactionMs * (1 - CONFIG.REACTION_AGILITY * (s.agility - CONFIG.REACTION_AGILITY_PIVOT));
     this.decideInMs = this.reactionDelayMs * Math.random();
   }
 

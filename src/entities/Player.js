@@ -87,7 +87,7 @@ export default class Player {
     if (!this.sprite) return;
     this.sprite.setPosition(x, y);
     const v = this.body.velocity;
-    if (dtS > 0 && Math.hypot(v.x, v.y) > CONFIG.ARRIVE_PX * 10) {
+    if (dtS > 0 && Math.hypot(v.x, v.y) > CONFIG.ART.turnMinSpeed) {
       const target = Math.atan2(v.y, v.x);
       const diff = Math.atan2(Math.sin(target - this.sprite.rotation), Math.cos(target - this.sprite.rotation));
       this.sprite.rotation += diff * Math.min(1, CONFIG.ART.turnRate * dtS);

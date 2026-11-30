@@ -137,7 +137,7 @@ export default class RaiderAI {
     for (const d of live) {
       if (raid.isTagged(d.player)) continue;
       const others = live.filter((o) => o !== d);
-      const iso = others.length ? Math.min(...others.map((o) => o.player.distanceTo(d.player))) / m : 3;
+      const iso = others.length ? Math.min(...others.map((o) => o.player.distanceTo(d.player))) / m : CONFIG.AI_ISOLATION_DEFAULT_M;
       const tired = 1 - d.player.stamina / CONFIG.STAMINA_MAX;
       const corner = d.player.role === 'corner' ? (raid.isDoOrDie ? W.cornerDoD : W.corner) : 0;
       const outOfPos = Math.hypot(d.x - d.home.x, d.y - d.home.y) / m;

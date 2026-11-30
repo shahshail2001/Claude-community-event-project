@@ -109,13 +109,23 @@ function limeLine(g, x1, y1, x2, y2, width, rand) {
   }
 }
 
+// The court art is static, so it is drawn once into a texture ('courtArt') and shown as one image —
+// Phaser re-builds Graphics geometry every frame, which hundreds of crowd shapes would make costly.
 export function drawArtCourt(scene, geo) {
-  const A = CONFIG.ART;
-  const rand = rng();
   const D = CONFIG.DEPTH.COURT;
   scene.add.image(geo.left, geo.top, 'mud').setOrigin(0).setDepth(D);
+  if (!scene.textures.exists('courtArt')) {
+    const g = scene.make.graphics({}, false);
+    paintCourt(g, g, geo);
+    g.generateTexture('courtArt', CONFIG.GAME_W, CONFIG.GAME_H);
+    g.destroy();
+  }
+  scene.add.image(0, 0, 'courtArt').setOrigin(0).setDepth(D);
+}
 
-  const g = scene.add.graphics().setDepth(D);
+function paintCourt(g, crowd, geo) {
+  const A = CONFIG.ART;
+  const rand = rng();
   // Out boxes: darker trodden earth with a lime outline
   for (const box of Object.values(geo.outBox)) {
     g.fillStyle(CONFIG.OUTBOX_COLOR, 0.9);
@@ -159,7 +169,6 @@ export function drawArtCourt(scene, geo) {
   }
 
   // Crowd silhouettes on both sides (beyond the out boxes) and along the bottom
-  const crowd = scene.add.graphics().setDepth(D);
   const person = (x, y) => {
     const [r0, r1] = A.crowdHeadR;
     const r = r0 + rand() * (r1 - r0);
