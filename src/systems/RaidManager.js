@@ -165,7 +165,7 @@ export default class RaidManager {
     this.noChantMs = this.raider.chanting ? 0 : this.noChantMs + dtS * 1000;
 
     const towardMid = this.raider.ownSide === 'left' ? 'left' : 'right';
-    const pull = intent.taps?.[towardMid] ?? 0;
+    const pull = (intent.taps?.[towardMid] ?? 0) * (intent.pullMult ?? 1);
     const hold = this.holdTaps;
     this.holdTaps = 0;
     const res = this.struggle.update(dtS, pull, hold);

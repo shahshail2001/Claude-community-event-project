@@ -77,7 +77,10 @@ export default class MatchScene extends Phaser.Scene {
     const intent = this.input1.read();
     if (this.betweenRaids) return;
 
-    let raidIntent = intent;
+    // Touch PULL/HOLD taps count toward the midline (raiding) or away from it (defending).
+    const rs = this.raid.raider?.ownSide;
+    this.input1.mashDir = !rs ? null : this.isHumanRaid() ? rs : otherSide(rs);
+    let raidIntent = { ...intent, pullMult: CONFIG.HUMAN_PULL_MULT };
     if (this.raid.raider && !this.isHumanRaid()) {
       raidIntent = this.raiderAI.update(dtS, this.raid, this.defenders);
       this.humanDefence.update(dtS, intent);

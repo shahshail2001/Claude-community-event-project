@@ -20,8 +20,13 @@ import HowToPlayScene from './scenes/HowToPlayScene.js';
 const config = {
   type: Phaser.AUTO,
   parent: 'game',
-  width: CONFIG.GAME_W,
-  height: CONFIG.GAME_H,
+  scale: {
+    mode: Phaser.Scale.FIT,                 // fit any screen, keep 16:9 (Step 17)
+    autoCenter: Phaser.Scale.CENTER_BOTH,
+    width: CONFIG.GAME_W,
+    height: CONFIG.GAME_H,
+  },
+  input: { activePointers: 1 + CONFIG.TOUCH.extraPointers },
   backgroundColor: CONFIG.BG_COLOR,
   title: 'Kabaddi! — Mitti ka Khel',
   physics: {

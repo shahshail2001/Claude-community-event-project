@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { CONFIG } from '../config.js';
 import { isSuperTackle } from '../systems/Rules.js';
 import { RAID } from '../systems/RaidManager.js';
+import TouchControls from '../systems/TouchControls.js';
 
 // Runs in parallel over MatchScene and only reads its state (§13).
 export default class HUDScene extends Phaser.Scene {
@@ -44,9 +45,17 @@ export default class HUDScene extends Phaser.Scene {
       fontFamily: 'monospace', fontSize: CONFIG.DEBUG_OVERLAY_SIZE, color: CONFIG.DEBUG_LABEL_COLOR,
       backgroundColor: CONFIG.DEBUG_LABEL_BG, padding: CONFIG.DEBUG_LABEL_PAD,
     }).setOrigin(0, 1).setDepth(CONFIG.DEPTH_HUD);
+
+    // Touch controls only on touch devices (§8, Step 17).
+    this.touch = null;
+    if (this.sys.game.device.input.touch && this.match.input1) {
+      this.touch = new TouchControls(this, this.match);
+      this.match.input1.virtual = this.touch;
+    }
   }
 
   update(time) {
+    this.touch?.update();
     this.drawBreath(time);
     this.drawRaidClock();
     this.drawScore();

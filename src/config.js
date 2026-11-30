@@ -157,6 +157,7 @@ export const CONFIG = {
   // ── Struggle (Step 7, §9) ──
   STRUGGLE_START_NEAR: 80,    // tug meter start when grabbed right at the midline …
   STRUGGLE_START_FAR: 20,     // … and when grabbed at the end line (linear between)
+  HUMAN_PULL_MULT: 1.4,       // a human raider's pull taps count this much more (makes reaching the midline in a hold easier)
   HOLD_PER_TAP: 4,            // a human holder's mash (key away from the midline) per tap
   HOLDER_GROUP_BONUS: 0.25,   // §9: × (1 + 0.25 × (holders − 1))
   PERFECT_STRENGTH_MULT: 1.5, // a PERFECT grab holds this much harder
@@ -233,6 +234,22 @@ export const CONFIG = {
   BIG_RAID_POINTS: 3,         // a raid worth this many points is a "key moment"
   TIPS: { gap: 14, lineH: 26, font: '17px', width: 900 },
   REPORT: { gap: 8, headFont: '22px', bodyFont: '15px', width: 1000, lineSpacing: 3, bodyDy: 30 },
+
+  // ── Mobile touch controls (Step 17, §8) ──
+  TOUCH: {
+    extraPointers: 3,                 // joystick + held CHANT + one more button at the same time
+    zoneW: 460,                       // left part of the screen that starts the joystick
+    joyX: 150, joyY: 575, joyR: 72, knobR: 30, deadZone: 0.15,
+    btnR: 40, alpha: 0.42, activeAlpha: 0.8, font: '15px',
+    // right-hand buttons (x, y): raiding uses chant/dash/mash, defending uses grab/chain/switch/mash
+    buttons: {
+      chant: [1170, 600], dash: [1060, 640], mash: [1060, 535],
+      grab: [1170, 600], chain: [1060, 640], switch: [1170, 495],
+    },
+    colors: { chant: 0x7cfc8a, dash: 0xffc93c, mash: 0xff6b5b, grab: 0xff6b5b, chain: 0xffe066, switch: 0x9ad0ff },
+    pause: [1240, 40], pauseR: 22,
+    tapPickR: 40,                     // px: tapping this close to a defender selects him
+  },
 
   // ── Audio (Step 15) — all generated with WebAudio, no files ──
   // ── Art + juice (Step 16, §14) ──

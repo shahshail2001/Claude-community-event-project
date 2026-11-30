@@ -33,6 +33,7 @@ export default class InputManager {
     this.keys = {};
     this.pressed = {};
     this.virtual = null; // touch controls plug in here (Step 17)
+    this.mashDir = null; // 'left' | 'right': where a touch PULL/HOLD tap counts (set by MatchScene)
 
     const map = LAYOUTS[layout];
     for (const action of ACTIONS) {
@@ -71,11 +72,18 @@ export default class InputManager {
       grab: this.take('grab') > 0,
       chain: this.take('chain') > 0,
       switch: this.take('switch') > 0,
-      taps: {
-        up: this.take('up'), down: this.take('down'),
-        left: this.take('left'), right: this.take('right'),
-      },
+      taps: this.readTaps(),
     };
+  }
+
+  readTaps() {
+    const taps = {
+      up: this.take('up'), down: this.take('down'),
+      left: this.take('left'), right: this.take('right'),
+    };
+    const mash = this.virtual?.take('mash') ?? 0;
+    if (mash && this.mashDir) taps[this.mashDir] += mash;
+    return taps;
   }
 
   // Drop presses made while input wasn't being read (e.g. during a popup).
