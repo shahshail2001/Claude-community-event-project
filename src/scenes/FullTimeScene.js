@@ -15,6 +15,7 @@ export default class FullTimeScene extends Phaser.Scene {
   create(data) {
     const cx = CONFIG.GAME_W / 2;
     const F = CONFIG.END_SCREENS;
+    if (data.practice) { this.practiceResult(data, cx); return; }
     const [a, b] = data.teams;
     const winner = data.teams.find((t) => t.id === data.winnerId);
     const twoP = data.setup.mode === 'twoPlayer';
@@ -27,6 +28,21 @@ export default class FullTimeScene extends Phaser.Scene {
     if (youWon || twoP) confetti(this);
     new ButtonList(this, [
       { label: 'PLAY AGAIN', onSelect: () => this.scene.start(data.setup.mode === 'practice' ? 'MatchScene' : 'TossScene', data.setup) },
+      { label: 'MENU', onSelect: () => this.scene.start('MenuScene') },
+    ], { x: cx, y: F.buttonsY, horizontal: true });
+  }
+
+  // Practice: Raid Challenge result + best score (saved in localStorage).
+  practiceResult(data, cx) {
+    const F = CONFIG.END_SCREENS;
+    const P = data.practice;
+    title(this, cx, F.titleY, 'RAID CHALLENGE', CONFIG.UI.titleFont, CONFIG.UI.accent);
+    text(this, cx, F.scoreY, `${P.points} points in ${P.raids} raids`, CONFIG.UI.headFont, CONFIG.UI.text, true);
+    text(this, cx, F.scoreY + F.lineGap, P.newBest ? `NEW BEST! (${P.best})` : `Best: ${P.best}`, CONFIG.UI.bodyFont, P.newBest ? CONFIG.UI.good : CONFIG.UI.dim, true);
+    drawStatsTable(this, data.stats.teams, data.teams, data.stats.top, CONFIG.STATS_TABLE.y + F.lineGap);
+    if (P.newBest) confetti(this);
+    new ButtonList(this, [
+      { label: 'TRY AGAIN', onSelect: () => this.scene.start('MatchScene', data.setup) },
       { label: 'MENU', onSelect: () => this.scene.start('MenuScene') },
     ], { x: cx, y: F.buttonsY, horizontal: true });
   }

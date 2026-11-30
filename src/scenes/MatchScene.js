@@ -49,7 +49,13 @@ export default class MatchScene extends Phaser.Scene {
     this.stats = new Stats(Object.values(this.teams).map((t) => ({
       id: t.team.id, name: t.team.name, players: t.players.map((p) => ({ id: p.id, name: p.name, jerseyNumber: p.jerseyNumber })),
     })));
-    this.input1 = new InputManager(this, 'solo');
+    // One controller per human team: solo (1P) or P1 / P2 key sets (Local 2-Player, §8).
+    const twoP = this.setup.mode === 'twoPlayer';
+    this.controllers = twoP
+      ? { [this.setup.humanTeamId]: new InputManager(this, 'p1'), [this.setup.aiTeamId]: new InputManager(this, 'p2') }
+      : { [this.setup.humanTeamId]: new InputManager(this, 'solo') };
+    this.input1 = this.controllers[this.setup.humanTeamId]; // touch controls plug into this one
+    this.practice = this.setup.mode === 'practice' ? { raids: 0, points: 0 } : null;
     this.raid = new RaidManager(this);
     this.defenderAI = new DefenderAI(this.difficulty);
     this.raiderAI = new RaiderAI(this.difficulty);
@@ -74,17 +80,17 @@ export default class MatchScene extends Phaser.Scene {
 
   update(time, delta) {
     const dtS = (Math.min(delta, CONFIG.MAX_DT_MS) / 1000) * this.timeScale;
-    const intent = this.input1.read();
+    const intents = Object.fromEntries(Object.entries(this.controllers).map(([id, c]) => [id, c.read()]));
     if (this.betweenRaids) return;
+    const raidingId = this.raid.opts?.raidingTeam.team.id;
+    const defendingId = this.raid.opts?.defendingTeam.team.id;
 
     // Touch PULL/HOLD taps count toward the midline (raiding) or away from it (defending).
     const rs = this.raid.raider?.ownSide;
     this.input1.mashDir = !rs ? null : this.isHumanRaid() ? rs : otherSide(rs);
-    let raidIntent = { ...intent, pullMult: CONFIG.HUMAN_PULL_MULT };
-    if (this.raid.raider && !this.isHumanRaid()) {
-      raidIntent = this.raiderAI.update(dtS, this.raid, this.defenders);
-      this.humanDefence.update(dtS, intent);
-    }
+    let raidIntent = { ...(intents[raidingId] ?? {}), pullMult: CONFIG.HUMAN_PULL_MULT };
+    if (this.raid.raider && !this.isHumanRaid()) raidIntent = this.raiderAI.update(dtS, this.raid, this.defenders);
+    if (this.raid.raider && intents[defendingId]) this.humanDefence.update(dtS, intents[defendingId]);
     const before = this.raid.state;
     this.raid.update(dtS, raidIntent);
     if (before === RAID.READY && this.raid.state === RAID.APPROACH) Audio.whistle();
@@ -173,7 +179,7 @@ export default class MatchScene extends Phaser.Scene {
   }
 
   isHuman(teamState) {
-    return teamState?.team.id === this.humanTeamId;
+    return Boolean(teamState && this.controllers[teamState.team.id]);
   }
 
   isHumanRaid() {
@@ -242,7 +248,8 @@ export default class MatchScene extends Phaser.Scene {
 
   startNextRaid() {
     this.betweenRaids = true;
-    const raiding = this.teams[this.manager.nextRaiderId];
+    if (this.practice) this.resetForPractice();
+    const raiding = this.teams[this.practice ? this.humanTeamId : this.manager.nextRaiderId];
     const defending = this.teams[this.manager.other(raiding.team.id)];
     this.placeTeams(defending.side, CONFIG.HUMAN_FORMATION);
     this.layoutOutBoxes(false);
@@ -384,7 +391,33 @@ export default class MatchScene extends Phaser.Scene {
     }
   }
 
+  // Practice: Raid Challenge (§3) — every raid is the human's, always against all 7 defenders.
+  resetForPractice() {
+    for (const t of Object.values(this.teams)) {
+      t.outQueue = [];
+      for (const p of t.players) p.isOut = false;
+    }
+  }
+
+  finishPractice() {
+    const { points } = this.practice;
+    let best = 0;
+    try { best = Number(localStorage.getItem(CONFIG.PRACTICE_BEST_KEY)) || 0; } catch { best = 0; }
+    const newBest = points > best;
+    if (newBest) { try { localStorage.setItem(CONFIG.PRACTICE_BEST_KEY, String(points)); } catch { /* storage off */ } }
+    this.scene.start('FullTimeScene', {
+      teams: this.teamSummary(), winnerId: this.humanTeamId, humanTeamId: this.humanTeamId, setup: this.setup,
+      golden: 0, stats: this.stats.summary(),
+      practice: { points, raids: this.practice.raids, best: Math.max(best, points), newBest },
+    });
+  }
+
   afterRaid(res) {
+    if (this.practice) {
+      this.practice.raids += 1;
+      this.practice.points += res.points[this.humanTeamId];
+      return this.practice.raids >= CONFIG.PRACTICE_RAIDS ? this.finishPractice() : this.startNextRaid();
+    }
     const scores = Object.fromEntries(Object.entries(this.teams).map(([id, t]) => [id, t.score]));
     const next = this.manager.raidDone(res.points, scores);
     if (next === 'continue') return this.startNextRaid();
@@ -413,6 +446,7 @@ export default class MatchScene extends Phaser.Scene {
       teams: this.teamSummary(),
       stats: this.stats.summary(),
       humanTeamId: this.humanTeamId,
+      twoPlayer: this.setup.mode === 'twoPlayer',
       onContinue: () => {
         for (const t of Object.values(this.teams)) t.side = otherSide(t.side); // §6: switch sides
         this.manager.startSecondHalf();
@@ -449,7 +483,7 @@ export default class MatchScene extends Phaser.Scene {
     const s = res.score;
     const raidPts = res.points[result.raidingTeamId];
     const defPts = res.points[result.defendingTeamId];
-    const humanRaiding = result.raidingTeamId === this.humanTeamId;
+    const humanRaiding = this.setup.mode === 'twoPlayer' || result.raidingTeamId === this.humanTeamId;
     const mine = humanRaiding ? raidPts : defPts;
     const theirs = humanRaiding ? defPts : raidPts;
     const tone = mine > theirs ? 'good' : theirs > mine ? 'bad' : 'neutral';

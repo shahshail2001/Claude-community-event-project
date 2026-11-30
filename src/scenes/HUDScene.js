@@ -100,7 +100,10 @@ export default class HUDScene extends Phaser.Scene {
     if (!L || !R) return;
     this.scoreText.setText(`${L.team.short}  ${L.score}  –  ${R.score}  ${R.team.short}`);
     const m = this.match.manager;
-    if (m) {
+    if (this.match.practice) {
+      this.halfText.setText('PRACTICE');
+      this.clockText.setText(`RAID ${Math.min(this.match.practice.raids + 1, CONFIG.PRACTICE_RAIDS)}/${CONFIG.PRACTICE_RAIDS}  ·  ${this.match.practice.points} pts`);
+    } else if (m) {
       const golden = m.phase === 'golden';
       this.halfText.setText(golden ? 'GOLDEN RAID' : m.half === 1 ? '1st HALF' : '2nd HALF');
       const secs = Math.ceil(m.clockS);

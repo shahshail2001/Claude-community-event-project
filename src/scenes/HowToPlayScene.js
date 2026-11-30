@@ -27,7 +27,11 @@ const CONTROLS = [
   'Grab: J (press right as the raider comes in = PERFECT)',
   'Chain with a teammate: K   Struggle: mash away from the midline',
   '',
-  'ESC = pause',
+  'LOCAL 2-PLAYER',
+  'P1: WASD · SPACE chant · SHIFT lunge · J grab · K chain · Q switch',
+  'P2: arrows · Num0 chant · Num1 lunge/grab · Num2 chain · Num3 switch',
+  '',
+  'ESC = pause · touch screens get on-screen buttons',
 ];
 
 export default class HowToPlayScene extends Phaser.Scene {

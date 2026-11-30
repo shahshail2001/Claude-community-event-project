@@ -31,7 +31,8 @@ export default class HalfTimeScene extends Phaser.Scene {
     const T = CONFIG.TIPS;
     let y = drawStatsTable(this, data.stats.halves[1], data.teams, data.stats.top) + T.gap;
     const ai = data.teams.find((t) => t.id !== data.humanTeamId).id;
-    text(this, cx, y, 'COACH TIPS', CONFIG.UI.bodyFont, CONFIG.UI.accent, true);
+    const who = data.twoPlayer ? `COACH TIPS — ${data.teams.find((t) => t.id === data.humanTeamId).name} (Player 1)` : 'COACH TIPS';
+    text(this, cx, y, who, CONFIG.UI.bodyFont, CONFIG.UI.accent, true);
     for (const tip of halfTimeTips(data.stats, data.humanTeamId, ai)) {
       y += T.lineH;
       text(this, cx, y, `• ${tip}`, T.font, CONFIG.UI.text).setWordWrapWidth(T.width);

@@ -221,7 +221,9 @@ export const CONFIG = {
     titleY: 120, subY: 180, menuY: 280, menuW: 380, footerDy: 30,
     bootBarW: 400, bootBarH: 18, bootTitleDy: -60, bootBarDy: 20,
   },
-  MODES: { practice: false, twoPlayer: false },   // switched on in Step 18
+  MODES: { practice: true, twoPlayer: true },
+  PRACTICE_RAIDS: 10,         // Practice: Raid Challenge length
+  PRACTICE_BEST_KEY: 'kabaddi-practice-best',
   TEAM_SELECT: { rowY: [200, 340, 470], startY: 590, chipW: 150, chipH: 56, chipGap: 14, labelDy: -52, nameDy: 44 },
   TOSS: { coinY: 300, callY: 470, resultY: 430, choiceY: 520 },
   HOW_TO: { titleY: 50, textY: 100, rulesX: 60, controlsX: 680, lineSpacing: 6, backY: 660,
