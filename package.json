@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/rules.test.js && node tests/struggle.test.js && node tests/match.test.js"
+    "test": "node tests/rules.test.js && node tests/struggle.test.js && node tests/match.test.js && node tests/stats.test.js"
   },
   "repository": {
     "type": "git",

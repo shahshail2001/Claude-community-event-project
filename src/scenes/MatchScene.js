@@ -11,6 +11,7 @@ import RaiderAI from '../systems/RaiderAI.js';
 import HumanDefence from '../systems/HumanDefence.js';
 import { pickRaider, pickFormation, nextInRotation } from '../systems/TeamAI.js';
 import { applyRaid, isDoOrDie, OUTCOME } from '../systems/Rules.js';
+import Stats from '../systems/Stats.js';
 import CourtView from './CourtView.js';
 import RaiderSelectPanel from '../ui/RaiderSelectPanel.js';
 
@@ -43,6 +44,9 @@ export default class MatchScene extends Phaser.Scene {
     this.createTeams();
 
     this.manager = new MatchManager([this.setup.humanTeamId, this.setup.aiTeamId], this.setup.firstRaidingTeamId);
+    this.stats = new Stats(Object.values(this.teams).map((t) => ({
+      id: t.team.id, name: t.team.name, players: t.players.map((p) => ({ id: p.id, name: p.name, jerseyNumber: p.jerseyNumber })),
+    })));
     this.input1 = new InputManager(this, 'solo');
     this.raid = new RaidManager(this);
     this.defenderAI = new DefenderAI(this.difficulty);
@@ -277,6 +281,7 @@ export default class MatchScene extends Phaser.Scene {
     const res = applyRaid(this.rulesState(), result.raidingTeamId, result.defendingTeamId, result.raiderId, result);
     this.writeRulesState(res.teams);
     this.applyStamina(result);
+    this.stats.recordRaid(result, res, this.manager.half, this.manager.phase === 'golden');
     this.lastRaid = { result, res };
     this.events.emit('raid-resolved', result, res);
     this.layoutOutBoxes(true);
@@ -328,7 +333,8 @@ export default class MatchScene extends Phaser.Scene {
     this.scene.setVisible(false, 'HUDScene');
     this.scene.launch('HalfTimeScene', {
       teams: this.teamSummary(),
-      match: this,
+      stats: this.stats.summary(),
+      humanTeamId: this.humanTeamId,
       onContinue: () => {
         for (const t of Object.values(this.teams)) t.side = otherSide(t.side); // §6: switch sides
         this.manager.startSecondHalf();
@@ -344,7 +350,7 @@ export default class MatchScene extends Phaser.Scene {
     const winnerId = teams[0].score > teams[1].score ? teams[0].id : teams[1].id;
     this.scene.start('FullTimeScene', {
       teams, winnerId, humanTeamId: this.humanTeamId, setup: this.setup,
-      golden: this.manager.golden?.round ?? 0, match: this.matchRecord?.(),
+      golden: this.manager.golden?.round ?? 0, stats: this.stats.summary(),
     });
   }
 

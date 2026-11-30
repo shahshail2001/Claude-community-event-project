@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { CONFIG } from '../config.js';
 import ButtonList from '../ui/ButtonList.js';
 import { title, text } from '../ui/ui.js';
+import { drawStatsTable } from '../ui/StatsTable.js';
 
 // Full time (§12.9). data: { teams: [{ id, name, short, score, color }], winnerId, humanTeamId, setup, golden }
 export default class FullTimeScene extends Phaser.Scene {
@@ -27,6 +28,8 @@ export default class FullTimeScene extends Phaser.Scene {
     ], { x: cx, y: F.buttonsY, horizontal: true });
   }
 
-  // Filled in by later steps (stats table, match report).
-  body() {}
+  // Full-match stats (Step 10); the match report is added in Step 14.
+  body(data) {
+    this.tableBottom = drawStatsTable(this, data.stats.teams, data.teams, data.stats.top);
+  }
 }

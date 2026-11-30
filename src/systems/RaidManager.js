@@ -41,6 +41,8 @@ export default class RaidManager {
     this.fouls = [];       // defender ids who stepped out / crossed the midline
     this.holders = [];     // filled by the struggle (Step 7)
     this.bonus = false;
+    this.attackY = null;   // where the raid attacked: y of the first tag, else of the deepest point
+    this.maxDepth = -1;
     this.isDoOrDie = Boolean(opts.isDoOrDie);
     this.escaping = false;
     this.holdTaps = 0;     // human holder's mash, added by the scene each frame
@@ -96,6 +98,8 @@ export default class RaidManager {
       if (!r.isInEnemyHalf()) return this.finish({ outcome: OUTCOME.SAFE, reason: 'Back safely' });
       this.checkTags();
       this.checkBonus();
+      const depth = Math.abs(r.x - r.geo.midX);
+      if (!this.tagged.length && depth > this.maxDepth) { this.maxDepth = depth; this.attackY = r.y; }
       this.noChantMs = r.chanting ? 0 : this.noChantMs + dtS * 1000;
       if (this.noChantMs > CONFIG.CHANT_GRACE_MS) return this.raiderOut(RAIDER_OUT.CHANT);
       if (r.breath <= 0) return this.raiderOut(RAIDER_OUT.BREATH);
@@ -107,6 +111,7 @@ export default class RaidManager {
     const reach = this.tagReach();
     for (const d of this.activeDefenders()) {
       if (!this.isTagged(d) && this.raider.player.gapTo(d) <= reach) {
+        if (!this.tagged.length) this.attackY = this.raider.y;
         this.tagged.push(d.id);
         this.opts.onTag?.(d);
       }
@@ -207,6 +212,8 @@ export default class RaidManager {
       holders: [...this.holders],
       bonus: this.bonus,
       isDoOrDie: this.isDoOrDie,
+      attackY: this.attackY ?? this.raider.y,
+      raiderSide: this.raider.ownSide,
       defendersAtTackle: partial.defendersAtTackle ?? this.activeDefenders().length,
     };
     this.opts.onResolve(this.result);

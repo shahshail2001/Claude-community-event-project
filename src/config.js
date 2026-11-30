@@ -226,6 +226,11 @@ export const CONFIG = {
     demo: { x: 760, y: 420, w: 420, h: 160 }, demoR: 12, demoMs: 900 },
   PAUSE_PANEL: { w: 420, h: 330, titleDy: -110, btnDy: -40 },
   END_SCREENS: { titleY: 70, scoreY: 140, lineGap: 34, buttonsY: 670 },
+
+  // ── Stats (Step 10) ──
+  STATS_CENTRE_M: 1.5,        // |lateral| under this = the raid attacked the centre
+  BIG_RAID_POINTS: 3,         // a raid worth this many points is a "key moment"
+  STATS_TABLE: { y: 200, rowH: 24, labelX: 470, colA: 720, colB: 860, font: '16px', topY: 560 },
   VOLUME_STEPS: [0.25, 0.5, 0.7, 1],
   STAMINA_BAR_H: 8,
   POPUP_COLORS: { good: '#7CFC8A', bad: '#FF6B5B', neutral: '#FFE066' },

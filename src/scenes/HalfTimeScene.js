@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { CONFIG } from '../config.js';
 import ButtonList from '../ui/ButtonList.js';
 import { title, text } from '../ui/ui.js';
+import { drawStatsTable } from '../ui/StatsTable.js';
 
 // Half time (§12.8). data: { teams: [{ name, short, score, color }], onContinue }
 export default class HalfTimeScene extends Phaser.Scene {
@@ -17,13 +18,15 @@ export default class HalfTimeScene extends Phaser.Scene {
     title(this, cx, F.titleY, 'HALF TIME');
     const [a, b] = data.teams;
     text(this, cx, F.scoreY, `${a.name}  ${a.score}  –  ${b.score}  ${b.name}`, CONFIG.UI.headFont, CONFIG.UI.text, true);
-    this.body(cx);
+    this.body(data, cx);
     new ButtonList(this, [{
       label: 'SWITCH SIDES ▶',
       onSelect: () => { this.scene.stop(); data.onContinue(); },
     }], { x: cx, y: F.buttonsY });
   }
 
-  // Filled in by later steps (stats table, coach tips).
-  body() {}
+  // First-half stats (Step 10); coach tips are added in Step 14.
+  body(data) {
+    this.tableBottom = drawStatsTable(this, data.stats.halves[1], data.teams, data.stats.top);
+  }
 }
