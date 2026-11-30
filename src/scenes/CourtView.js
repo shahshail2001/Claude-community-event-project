@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.js';
+import { drawArtCourt } from '../ui/Art.js';
 
-// Draws the court (plain shapes until the Art step) + the ` debug labels.
+// Draws the village mud court (§14) + the ` debug labels.
 export default class CourtView {
   constructor(scene, geo) {
     this.scene = scene;
@@ -11,7 +12,8 @@ export default class CourtView {
   }
 
   draw() {
-    const c = this.geo;
+    if (this.scene.textures.exists('mud')) { drawArtCourt(this.scene, this.geo); return; }
+    const c = this.geo; // plain fallback
     const g = this.scene.add.graphics().setDepth(CONFIG.DEPTH.COURT);
     g.fillStyle(CONFIG.COURT_COLOR, 1);
     g.fillRect(c.left, c.top, c.width, c.height);

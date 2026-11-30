@@ -15,6 +15,7 @@ import Stats from '../systems/Stats.js';
 import Audio from '../systems/Audio.js';
 import CourtView from './CourtView.js';
 import RaiderSelectPanel from '../ui/RaiderSelectPanel.js';
+import { confetti } from '../ui/Art.js';
 
 // The court + gameplay orchestration for one match.
 // data (from Toss): { mode, humanTeamId, aiTeamId, difficulty, humanSide, firstRaidingTeamId }
@@ -60,6 +61,7 @@ export default class MatchScene extends Phaser.Scene {
     kb.addKey(Phaser.Input.Keyboard.KeyCodes.ESC).on('down', () => this.pauseMatch());
     this.setDebug(this.debugOn);
 
+    this.createFx();
     this.events.on('postupdate', this.syncViews, this);
     this.scene.launch('HUDScene', { match: this });
     this.events.once('shutdown', () => {
@@ -92,8 +94,65 @@ export default class MatchScene extends Phaser.Scene {
     if (this.raid.state === RAID.RESOLVE) for (const d of this.defenders) d.player.stop();
   }
 
-  syncViews() {
-    for (const t of Object.values(this.teams)) for (const p of t.players) p.syncView();
+  syncViews(time, delta) {
+    const dtS = Math.min(delta ?? 0, CONFIG.MAX_DT_MS) / 1000;
+    for (const t of Object.values(this.teams)) for (const p of t.players) p.syncView(dtS);
+    this.updateFx(time ?? 0, dtS * this.timeScale);
+  }
+
+  // ── Juice (§14): dust, raider glow, floating +1, shake, confetti ──
+
+  createFx() {
+    const F = CONFIG.FX;
+    const A = CONFIG.ART;
+    this.dust = this.textures.exists('dust')
+      ? this.add.particles(0, 0, 'dust', {
+        lifespan: F.dustLifespan, speed: { min: F.dustSpeed[0], max: F.dustSpeed[1] },
+        scale: { start: F.dustScale[0], end: F.dustScale[1] }, alpha: { start: F.dustAlpha[0], end: F.dustAlpha[1] },
+        emitting: false,
+      }).setDepth(CONFIG.DEPTH.PLAYERS - 1)
+      : null;
+    this.glow = this.textures.exists('glow')
+      ? this.add.image(0, 0, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(A.glowColor)
+        .setDepth(CONFIG.DEPTH.PLAYERS - 1).setVisible(false)
+      : null;
+    this.dustAcc = new Map();
+    this.wasLunging = false;
+  }
+
+  updateFx(time, dtS) {
+    const F = CONFIG.FX;
+    const A = CONFIG.ART;
+    const r = this.activeRaider();
+    if (this.glow) {
+      this.glow.setVisible(Boolean(r));
+      if (r) {
+        const pulse = 1 + A.glowPulse * Math.sin((time / 1000) * Math.PI * 2 * A.glowPulseHz);
+        this.glow.setPosition(r.x, r.y).setScale(pulse).setAlpha(A.glowAlpha);
+      }
+    }
+    if (!this.dust || this.betweenRaids) return;
+    for (const t of Object.values(this.teams)) {
+      for (const p of t.players) {
+        const v = p.body.velocity;
+        if (p.isOut || Math.hypot(v.x, v.y) < F.dustMinSpeed) continue;
+        const acc = (this.dustAcc.get(p) ?? 0) + F.dustPerSec * dtS;
+        const n = Math.floor(acc);
+        this.dustAcc.set(p, acc - n);
+        if (n) this.dust.emitParticleAt(p.x, p.y + CONFIG.PLAYER_RADIUS * 0.6, n);
+      }
+    }
+    const lunging = Boolean(r?.isLunging());
+    if (lunging && !this.wasLunging) this.dust.emitParticleAt(r.x, r.y, F.lungeDust);
+    this.wasLunging = lunging;
+  }
+
+  floatText(str, x, y, color = CONFIG.FX.plusColor) {
+    const F = CONFIG.FX;
+    const t = this.add.text(x, y - CONFIG.PLAYER_RADIUS, str, {
+      fontFamily: CONFIG.FONT, fontStyle: 'bold', fontSize: F.plusSize, color,
+    }).setOrigin(0.5).setStroke('#000000', 5).setDepth(CONFIG.DEPTH.DEBUG);
+    this.tweens.add({ targets: t, y: t.y - F.plusRise, alpha: 0, duration: F.plusMs, onComplete: () => t.destroy() });
   }
 
   // ── Queries (also used by HUDScene) ─────────────────────
@@ -202,19 +261,23 @@ export default class MatchScene extends Phaser.Scene {
     this.defenders = homes.map((h) => new Defender(h.player, defending.side, h, this.difficulty));
     this.layoutOutBoxes(false);
     this.placeRaider(player, raiding.side);
+    player.face(raiding.side === 'left' ? 0 : Math.PI);
+    for (const h of homes) h.player.face(defending.side === 'left' ? 0 : Math.PI);
     raiding.lastRaiderId = player.id;
     this.input1.clear();
 
     const fade = (p) => p.setAlpha(CONFIG.TAGGED_ALPHA);
+    const tag = (p) => { fade(p); this.floatText('+1', p.x, p.y); };
     const foul = (p) => {
       fade(p);
+      this.floatText('+1', p.x, p.y);
       const d = this.defenders.find((x) => x.player === p);
       if (d) d.state = DSTATE.OUT;
     };
     this.raid.start({
       raidingTeam: raiding, defendingTeam: defending, raiderPlayer: player,
       isDoOrDie: isDoOrDie(raiding.emptyStreak),
-      onTag: fade, onFoul: foul,
+      onTag: tag, onFoul: foul,
       onEscape: (done) => this.midlineSlowMo(done),
       onStruggleStart: () => Audio.thud(),
       onResolve: (result) => this.onRaidResolved(result),
@@ -293,6 +356,8 @@ export default class MatchScene extends Phaser.Scene {
     this.layoutOutBoxes(true);
     this.walkBackRevived(wasOut);
     Audio.whistle();
+    if (result.outcome === OUTCOME.TACKLED) this.cameras.main.shake(CONFIG.FX.shakeMs, CONFIG.FX.shakeIntensity);
+    if (res.allOut.length) confetti(this);
     if (res.allOut.length) Audio.dhol();
     else if (result.outcome === OUTCOME.TACKLED || res.score.raiderOut) Audio.groan();
     else if (res.score.raidTotal > 0) Audio.roar();

@@ -198,6 +198,7 @@ export const CONFIG = {
 
   // ── Match flow (Step 9) ──
   BOOT_MS: 700,               // loading-bar fill time
+  FONT_WAIT_MS: 1500,         // max wait for the bundled font before showing the menu
   HUMAN_FORMATION: 'standard',
   FAST_RAIDER_SPEED: 9,       // TeamAI: opponent raider this fast → deep_corners
   FEW_DEFENDERS: 4,           // TeamAI: this many or fewer defenders left → deep_corners
@@ -206,7 +207,7 @@ export const CONFIG = {
   HALF_TEXT_X: 330, CLOCK_X: 950, CLOCK_SIZE: '20px',  // HUD top row (y = SCORE_Y)
 
   // UI look (plain until the Art step)
-  FONT: 'Arial',
+  FONT: '"Baloo 2", Arial, sans-serif',  // bundled with @fontsource (no network)
   UI: {
     bg: 0x1a1410, panel: 0x2a1d14, panelAlpha: 0.95, stroke: 0xf2c14e,
     text: '#ffffff', dim: '#9a8a7a', accent: '#F2C14E', good: '#7CFC8A', bad: '#FF6B5B',
@@ -234,6 +235,31 @@ export const CONFIG = {
   REPORT: { gap: 8, headFont: '22px', bodyFont: '15px', width: 1000, lineSpacing: 3, bodyDy: 30 },
 
   // ── Audio (Step 15) — all generated with WebAudio, no files ──
+  // ── Art + juice (Step 16, §14) ──
+  ART: {
+    seed: 1947,                      // fixed seed: the crowd / mud look the same every match
+    mudBase: '#9a6a3f', mudDark: '#7a4f2c', mudLight: '#b5835a', mudSpecks: 2600, mudPatches: 26, mudPatchAlpha: 0.045,
+    limeColor: 0xf4f1e6, limePasses: 3, limeJitter: 1.2, limeAlpha: 0.55,
+    neem: { x: 0.0, y: 0.0, blobs: 34, spread: 150, color: 0x16220c, alpha: 0.2 },
+    crowdColors: [0x3b2a22, 0x4a3426, 0x5c3b2b, 0x2f3b4a, 0x5a2e3a, 0x3e4a2a, 0x6b4a2a],
+    crowdGap: 8, crowdHeadR: [6, 9], crowdAlpha: 0.9, crowdBottomY: 668,
+    rangoliColors: [0xe8336d, 0xffc93c, 0xff7b25, 0x1fb5a3, 0xffffff], rangoliR: 16, rangoliPetals: 8, rangoliInset: 22,
+    skin: '#9a6338', hair: '#20140c', headband: '#ffffff', armColor: '#8a5530',
+    spriteSize: 48,                  // px texture size for a player (body radius = PLAYER_RADIUS)
+    turnRate: 12,                    // how fast a sprite turns toward its movement (per second)
+    glowColor: 0xfff2a8, glowR: 30, glowAlpha: 0.75, glowPulseHz: 2, glowPulse: 0.12,
+    arrowColor: 0xffffff, arrowW: 14, arrowH: 12, arrowDy: 30,
+    labelStroke: '#000000', labelStrokeW: 3,
+  },
+  FX: {
+    dustMinSpeed: 120, dustPerSec: 14, dustLifespan: 500, dustSpeed: [10, 40], dustScale: [0.6, 0], dustAlpha: [0.55, 0],
+    lungeDust: 8,
+    plusColor: '#7CFC8A', plusSize: '30px', plusRise: 40, plusMs: 800,
+    shakeMs: 220, shakeIntensity: 0.008,
+    confettiCount: 90, confettiColors: [0xe8336d, 0xffc93c, 0x1fb5a3, 0x7c4dff, 0xffffff, 0xff7b25],
+    confettiLifespan: 2200, confettiSpeed: [150, 420], confettiGravity: 420, confettiDrift: 120,
+  },
+
   AUDIO: {
     chantSlowMs: 340, chantFastMs: 130,   // beep interval at full breath → no breath
     chantLowHz: 440, chantHighHz: 820,    // pitch at full breath → no breath

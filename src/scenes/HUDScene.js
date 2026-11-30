@@ -16,7 +16,7 @@ export default class HUDScene extends Phaser.Scene {
   create() {
     this.breathBar = this.add.graphics().setDepth(CONFIG.DEPTH_HUD);
     this.bubble = this.add.text(0, 0, CONFIG.BUBBLE_TEXT, {
-      fontFamily: 'Arial',
+      fontFamily: CONFIG.FONT,
       fontStyle: 'bold',
       fontSize: CONFIG.BUBBLE_FONT_SIZE,
       color: CONFIG.BUBBLE_COLOR,
@@ -25,10 +25,10 @@ export default class HUDScene extends Phaser.Scene {
     }).setOrigin(0.5, 1).setDepth(CONFIG.DEPTH_HUD).setVisible(false);
 
     this.raidClock = this.add.text(0, CONFIG.RAID_CLOCK_Y, '', {
-      fontFamily: 'Arial', fontStyle: 'bold', fontSize: CONFIG.RAID_CLOCK_SIZE,
+      fontFamily: CONFIG.FONT, fontStyle: 'bold', fontSize: CONFIG.RAID_CLOCK_SIZE,
     }).setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD);
 
-    const bold = (size, color = '#ffffff') => ({ fontFamily: 'Arial', fontStyle: 'bold', fontSize: size, color });
+    const bold = (size, color = '#ffffff') => ({ fontFamily: CONFIG.FONT, fontStyle: 'bold', fontSize: size, color });
     const cx = CONFIG.GAME_W / 2;
     this.scoreText = this.add.text(cx, CONFIG.SCORE_Y, '', bold(CONFIG.SCORE_SIZE)).setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD);
     this.halfText = this.add.text(CONFIG.HALF_TEXT_X, CONFIG.SCORE_Y, '', bold(CONFIG.CLOCK_SIZE, CONFIG.UI.accent)).setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD);
@@ -36,6 +36,7 @@ export default class HUDScene extends Phaser.Scene {
     this.dots = this.add.graphics().setDepth(CONFIG.DEPTH_HUD);
     this.tug = this.add.graphics().setDepth(CONFIG.DEPTH_HUD);
     this.marker = this.add.graphics().setDepth(CONFIG.DEPTH_HUD);
+
     this.tagsText = this.add.text(cx, CONFIG.TAGS_Y, '', bold(CONFIG.TAGS_SIZE)).setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD);
     this.banner = this.add.text(cx, CONFIG.BANNER_Y, '', bold(CONFIG.BANNER_SIZE))
       .setOrigin(0.5).setDepth(CONFIG.DEPTH_HUD).setStroke('#000000', 5);
@@ -185,14 +186,19 @@ export default class HUDScene extends Phaser.Scene {
     );
   }
 
-  // Ring around the human-controlled defender, line to the chain partner.
+  // Ring + arrow marker over the human-controlled defender, line to the chain partner.
   drawControlled() {
     const g = this.marker;
     g.clear();
+    const A = CONFIG.ART;
+    const r = this.match.activeRaider();
     const c = this.match.controlled;
-    if (!c || !this.match.activeRaider() || c.state === 'OUT') return;
+    if (!c || !r || c.state === 'OUT') return;
     g.lineStyle(CONFIG.MARKER_W, CONFIG.MARKER_COLOR, 1);
     g.strokeCircle(c.x, c.y, CONFIG.MARKER_R);
+    const ay = c.y - A.arrowDy;
+    g.fillStyle(A.arrowColor, 1);
+    g.fillTriangle(c.x - A.arrowW / 2, ay - A.arrowH, c.x + A.arrowW / 2, ay - A.arrowH, c.x, ay);
     if (c.chainPartner) {
       g.lineStyle(CONFIG.MARKER_W, CONFIG.CHAIN_COLOR, 1);
       g.lineBetween(c.x, c.y, c.chainPartner.x, c.chainPartner.y);

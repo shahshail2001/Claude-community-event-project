@@ -1,4 +1,7 @@
 import * as Phaser from 'phaser';
+// Bundled font files (served by Vite with the game — no Google Fonts request).
+import '@fontsource/baloo-2/400.css';
+import '@fontsource/baloo-2/700.css';
 import { CONFIG } from './config.js';
 
 import BootScene from './scenes/BootScene.js';

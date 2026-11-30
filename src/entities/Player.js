@@ -26,11 +26,21 @@ export default class Player {
     this.body = this.circle.body;
     this.body.setCircle(CONFIG.PLAYER_RADIUS);
 
+    // Art (§14): top-down SVG sprite; the circle stays as the (hidden) physics body.
+    const key = `player-${team.id}`;
+    this.sprite = null;
+    if (scene.textures.exists(key)) {
+      this.sprite = scene.add.image(0, 0, key).setDepth(CONFIG.DEPTH.PLAYERS);
+      this.circle.setVisible(false);
+    }
+
     this.label = scene.add.text(0, 0, String(this.jerseyNumber), {
-      fontFamily: 'Arial',
+      fontFamily: CONFIG.FONT,
       fontStyle: 'bold',
       fontSize: CONFIG.JERSEY_FONT_SIZE,
-      color: team.textColor,
+      color: '#ffffff',
+      stroke: CONFIG.ART.labelStroke,
+      strokeThickness: CONFIG.ART.labelStrokeW,
     }).setOrigin(0.5).setDepth(CONFIG.DEPTH.PLAYERS);
   }
 
@@ -47,6 +57,7 @@ export default class Player {
 
   setAlpha(a) {
     this.circle.setAlpha(a);
+    this.sprite?.setAlpha(a);
     this.label.setAlpha(a);
     return this;
   }
@@ -68,9 +79,24 @@ export default class Player {
     this.body.setVelocity(0, 0);
   }
 
-  // Called after physics each frame so the label follows the circle.
-  syncView() {
-    this.label.setPosition(this.circle.x, this.circle.y);
+  // Called after physics each frame so the label + sprite follow the circle.
+  // dtS: frame time, used to turn the sprite smoothly toward where the player is moving.
+  syncView(dtS = 0) {
+    const { x, y } = this.circle;
+    this.label.setPosition(x, y);
+    if (!this.sprite) return;
+    this.sprite.setPosition(x, y);
+    const v = this.body.velocity;
+    if (dtS > 0 && Math.hypot(v.x, v.y) > CONFIG.ARRIVE_PX * 10) {
+      const target = Math.atan2(v.y, v.x);
+      const diff = Math.atan2(Math.sin(target - this.sprite.rotation), Math.cos(target - this.sprite.rotation));
+      this.sprite.rotation += diff * Math.min(1, CONFIG.ART.turnRate * dtS);
+    }
+  }
+
+  // Face a direction instantly (e.g. raiders face the midline at raid start).
+  face(angle) {
+    if (this.sprite) this.sprite.rotation = angle;
   }
 
   staminaFactor() {
