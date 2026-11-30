@@ -1,0 +1,43 @@
+import * as Phaser from 'phaser';
+import { CONFIG } from './config.js';
+
+import BootScene from './scenes/BootScene.js';
+import MenuScene from './scenes/MenuScene.js';
+import TeamSelectScene from './scenes/TeamSelectScene.js';
+import TossScene from './scenes/TossScene.js';
+import MatchScene from './scenes/MatchScene.js';
+import HUDScene from './scenes/HUDScene.js';
+import RaidResultScene from './scenes/RaidResultScene.js';
+import HalfTimeScene from './scenes/HalfTimeScene.js';
+import FullTimeScene from './scenes/FullTimeScene.js';
+import PauseScene from './scenes/PauseScene.js';
+import HowToPlayScene from './scenes/HowToPlayScene.js';
+
+// Only the first scene (BootScene) starts automatically.
+const config = {
+  type: Phaser.AUTO,
+  parent: 'game',
+  width: CONFIG.GAME_W,
+  height: CONFIG.GAME_H,
+  backgroundColor: CONFIG.BG_COLOR,
+  title: 'Kabaddi! — Mitti ka Khel',
+  physics: {
+    default: 'arcade',
+    arcade: { gravity: { x: 0, y: 0 } },
+  },
+  scene: [
+    BootScene,
+    MenuScene,
+    TeamSelectScene,
+    TossScene,
+    MatchScene,
+    HUDScene,
+    RaidResultScene,
+    HalfTimeScene,
+    FullTimeScene,
+    PauseScene,
+    HowToPlayScene,
+  ],
+};
+
+new Phaser.Game(config);
